@@ -180,6 +180,9 @@ jobs:
       - run: bash .meta/gates/md-links-verify.spec.sh
       - run: bash .meta/gates/skill-meta-verify.sh
       - run: bash .meta/gates/skill-meta-verify.spec.sh
+      # Wave B2 实例门：Shell 静态检查单调收敛基线门（门本体与负样本各占独立 step）
+      - run: bash .meta/gates/shellcheck-ratchet.sh
+      - run: bash .meta/gates/shellcheck-ratchet.spec.sh
       - run: bash tests/acceptance/observe-b027/run-all.sh
       - run: |
           git config core.hooksPath .githooks

@@ -11,3 +11,4 @@ pg-doc-hygiene	docs_scale	-	20	文档多到会出现同一条规则写在两处�
 pg-test-reliability	test_dirs	-	1	测试出现偶发失败或在修复后复发时——需要隔离、定位与防回归的固定程序
 pg-upgrade-guide	release_surface	-	1	仓库有发布面（CHANGELOG / tag / bin）时——破版升级要迁移指引，不靠口头约定
 pg-gc-agent-notes	archive_sealed	-	3	归档封印累积到一定量时——过期与重复语料要回收，否则检索面被稀释
+pg-pr-description	test_dirs	-	1	多人或 AI 代理协作提 PR 时——统一 Motivation/Changes/Testing/AI Usage 四段结构与透明披露

@@ -1,0 +1,10 @@
+# shellcheck.baseline.tsv —— 单调收敛存量告警基线（只减不增；file<TAB>SCcode<TAB>count）
+# 由 bash .meta/gates/shellcheck-ratchet.sh --prune 收缩；禁止手工新增条目或调大计数。
+.agents/skills/write-adr/verify-note.sh	SC1112	2
+.meta/gates/backlog-gate.spec.sh	SC2164	1
+.meta/gates/scratch-hygiene.spec.sh	SC2164	7
+ponygo	SC1112	2
+ponygo	SC2010	2
+ponygo	SC2034	10
+ponygo	SC2088	1
+ponygo	SC2155	2
