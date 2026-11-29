@@ -175,7 +175,7 @@ chk_contains "I-1 README 场景数与 run.sh 枚举一致（$SCN）" "$(tr -d '\
 chk_contains "I-2 depth-selector 骨架 9" "$(tr -d '\r' < "$ROOT/audit/depth-selector.md" | grep -o '骨架 9' | head -1)" '骨架 9'
 chk_contains "I-3a depth-selector S total=12" "$(tr -d '\r' < "$ROOT/audit/depth-selector.md")" 'total=12'
 chk_contains "I-3b depth-selector M total=16" "$(tr -d '\r' < "$ROOT/audit/depth-selector.md")" 'total=16'
-chk_contains "I-4 maturity-ladder doc-sync 43 叶" "$(tr -d '\r' < "$ROOT/maturity-ladder.md" | grep -o '43 叶' | head -1)" '43 叶'
+chk_contains "I-4 maturity-ladder doc-sync 41 叶" "$(tr -d '\r' < "$ROOT/maturity-ladder.md" | grep -o '41 叶' | head -1)" '41 叶'
 
 echo "== 回归：干净实例（不依赖本仓工作区状态） =="
 mk; bash "$CLI" status >/dev/null 2>&1; chk "J 干净新实例 status exit 0" 0 "$?"
