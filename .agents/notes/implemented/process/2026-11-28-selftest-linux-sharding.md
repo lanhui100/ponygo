@@ -12,6 +12,7 @@ PR #4 将 `windows-core` 改为 4 分片并行后，`windows-core` 墙钟耗时�
 
 - 增加 `strategy: { fail-fast: false, matrix: { shard: [1, 2, 3, 4] } }` 与 `env: { PONYGO_TEST_SHARD: ${{ matrix.shard }}/4 }`。
 - 全量 94 个场景按 `SCN_ELIGIBLE` 确定性取模划分为 `24 + 24 + 23 + 23 = 94`，零重叠、无遗漏。
+- `tests/run.sh` 读入 `PONYGO_TEST_SHARD` 后立即 `unset PONYGO_TEST_SHARD`，防止嵌套子套件（如 `s90`/`gh6` 派生探针 `run.sh`）继承外层分片导致探针计数失真。
 - 保持五 job 拓扑、`timeout-minutes: 45`、`bash tests/run.sh` 步骤及 `all-checks-passed` 精确三元组聚合契约完全不变（仅当 4 个分片全部 `success` 时 `needs.selftest-linux.result` 才为 `success`）。
 
 ## Alternatives considered
