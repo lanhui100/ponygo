@@ -53,6 +53,8 @@ fi
 
 # 确定性分片（PONYGO_TEST_SHARD=K/N，1<=K<=N；未设/空串 = 禁用 = 行为零变化）
 SHARD_SPEC="${PONYGO_TEST_SHARD:-}"
+# 读入后立即清空导出环境，防嵌套子测试（如 s90/gh6 派生 run.sh 探针）继承外层分片
+unset PONYGO_TEST_SHARD
 SHARD_INDEX=0
 SHARD_TOTAL=0
 if [ -n "$SHARD_SPEC" ]; then

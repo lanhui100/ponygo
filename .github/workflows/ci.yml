@@ -21,6 +21,12 @@ jobs:
   selftest-linux:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      PONYGO_TEST_SHARD: ${{ matrix.shard }}/4
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -29,7 +35,7 @@ jobs:
         run: git config core.hooksPath .githooks
       - name: 安装测试 YAML 依赖（PyYAML）
         run: python3 -m pip install --disable-pip-version-check pyyaml
-      - name: bash tests/run.sh
+      - name: bash tests/run.sh（full 层分片 ${{ matrix.shard }}/4）
         run: bash tests/run.sh
 
   # PR 必跑：Windows 只跑 core 层（PONYGO_TEST_LAYER=core → 26 场景）。
