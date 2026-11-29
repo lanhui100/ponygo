@@ -14,6 +14,7 @@
 | 活动文档相对路径断链门 | `.meta/gates/md-links-verify.sh` | `.meta/gates/md-links-verify.spec.sh` | `.github/workflows/ci.yml` 的 `governance` job（门与 spec 各占独立 step）+ `ponygo audit --run-specs` | 0 零断链 / 1 检出断链或未知参数或缺少 `python3`（fail-closed）；排除 `archived/`、`backlog/legacy/`、`revisions/`、`.scratch/` |
 | 技能元数据与双向调用权限门 | `.meta/gates/skill-meta-verify.sh` | `.meta/gates/skill-meta-verify.spec.sh` | `.github/workflows/ci.yml` 的 `governance` job（门与 spec 各占独立 step）+ `ponygo audit --run-specs` | 0 全部合规 / 1 缺 frontmatter、name 与目录不符、缺 description、非法布尔或人机双禁死锁组合（fail-closed） |
 | Shell 静态检查单调收敛基线门 | `.meta/gates/shellcheck-ratchet.sh` | `.meta/gates/shellcheck-ratchet.spec.sh` | `.github/workflows/ci.yml` 的 `governance` job（门与 spec 各占独立 step）+ `ponygo audit --run-specs` | 0 存量基线精确匹配且零新增告警 / 1 新增或恶化告警、基线过期未 `--prune`、未知参数或缺失 `shellcheck`（fail-closed） |
+| 通用技术栈无关单调收敛基线棘轮引擎 | `.meta/gates/ratchet-verify.sh` | `.meta/gates/ratchet-verify.spec.sh` | `.github/workflows/ci.yml` 的 `governance` job（负样本自检独立 step）+ `ponygo audit --run-specs` | 0 精确匹配 / `--init` 仅首建不覆盖 / `--prune` 仅收缩且有新增违例拒写 / 异常退出与未知参数 fail-closed |
 
 ## 承诺 → 非零退出命令
 
