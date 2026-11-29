@@ -4,6 +4,7 @@
 # 用法：bash tests/run.sh                                  （full 层 = 全部 94 场景）
 #       PONYGO_TEST_LAYER=core bash tests/run.sh           （core 层 = 26 场景，其余跳过）
 #       PONYGO_SCN_TIMEOUT=600 bash tests/run.sh           （可选：单场景看门狗，1..86400 秒）
+#       PONYGO_TEST_SHARD=1/4 bash tests/run.sh            （可选：确定性分片 K/N，1<=K<=N）
 # 退出码：断言失败 / 任一子套件 rc≠0 → 1；配置类错误（非法 env 值）→ 2。
 # 可诊断性口径（Windows CI 实跑教训）：汇总行的 fail= 只数叶子（契约 A4/A5），所以嵌套
 #   （s78/s81）/折叠（s88–s94）失败时会出现「fail=0 但 exit 1」。此时在汇总行**之后**追加一行
@@ -50,6 +51,34 @@ if [ -n "$SCN_TIMEOUT" ]; then
   fi
 fi
 
+# 确定性分片（PONYGO_TEST_SHARD=K/N，1<=K<=N；未设/空串 = 禁用 = 行为零变化）
+SHARD_SPEC="${PONYGO_TEST_SHARD:-}"
+SHARD_INDEX=0
+SHARD_TOTAL=0
+if [ -n "$SHARD_SPEC" ]; then
+  shard_ok=0
+  case "$SHARD_SPEC" in
+    */*/*) shard_ok=0 ;;
+    */*)
+      shard_k="${SHARD_SPEC%%/*}"
+      shard_n="${SHARD_SPEC#*/}"
+      case "$shard_k" in ''|*[!0-9]*|0*) shard_ok=0 ;; *)
+        case "$shard_n" in ''|*[!0-9]*|0*) shard_ok=0 ;; *)
+          if [ "${#shard_k}" -le 4 ] && [ "${#shard_n}" -le 4 ] && [ "$((10#$shard_k))" -le "$((10#$shard_n))" ]; then
+            SHARD_INDEX=$((10#$shard_k))
+            SHARD_TOTAL=$((10#$shard_n))
+            shard_ok=1
+          fi ;;
+        esac ;;
+      esac ;;
+    *) shard_ok=0 ;;
+  esac
+  if [ "$shard_ok" -ne 1 ]; then
+    printf 'ponygo-tests: FAIL 非法 PONYGO_TEST_SHARD=%s（须为 K/N 正整数且 1<=K<=N，如 1/4）\n' "$SHARD_SPEC" >&2
+    exit 2
+  fi
+fi
+
 # 全量回显开关（PONYGO_TEST_TRACE=1）：嵌套/折叠套件输出一律不截断、不过滤，按原样落日志。
 # 用途仅在「CI 红相但日志看不到失败原文」时的事后定位；默认关闭 → 生产输出逐字不变，
 # 且该开关只增/替回显行，不参与任何计数、不改变任何断言。
@@ -66,6 +95,7 @@ NESTED_PASS=0; NESTED_FAIL=0
 FOLDED_PASS=0; FOLDED_FAIL=0
 SKIPPED=0
 SCN_RUN=0
+SCN_ELIGIBLE=0
 ok()  { PASS=$((PASS+1)); printf '  ok   %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
 
@@ -118,6 +148,16 @@ scn_begin() { # head 守卫：分层过滤（B8）+ 进度开始行（A16）+ �
     printf '  SKIP s%s %s（layer=core）\n' "$num" "${rest#*_}"
     SKIPPED=$((SKIPPED + 1))
     return 1
+  fi
+  SCN_ELIGIBLE=$((SCN_ELIGIBLE + 1))
+  if [ "$SHARD_TOTAL" -gt 0 ]; then
+    if [ "$(( (SCN_ELIGIBLE - 1) % SHARD_TOTAL + 1 ))" -ne "$SHARD_INDEX" ]; then
+      rest="${id#s}"
+      num="${rest%%_*}"
+      printf '  SKIP s%s %s（shard=%s/%s）\n' "$num" "${rest#*_}" "$SHARD_INDEX" "$SHARD_TOTAL"
+      SKIPPED=$((SKIPPED + 1))
+      return 1
+    fi
   fi
   SCN_CUR="$id"
   SCN_RUN=$((SCN_RUN + 1))

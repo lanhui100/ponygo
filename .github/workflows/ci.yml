@@ -37,23 +37,66 @@ jobs:
   windows-core:
     runs-on: windows-latest
     # B026（2026-11-22 裁决 ③）：s90（gate-hardening 折叠，gh1–gh14）已移出 CORE → NONCORE，
-    # 94 场景字面不变（Linux full 层照跑，keeper 面不减）；Windows CORE-26 = 总 62m17s − s90 24.7m ≈ 37.6m，
-    # → 60m 留约 22m 余量。补偿判据：gh6 断言「s90 ∈ NONCORE-SET 且本预算 == 60」，防 s90 被塞回 CORE 又把预算撑爆。
-    # 决策、量化依据与落选方案见 .agents/notes/ 下 B026 决策记录 + .dev-team/plan-wave15.md §6.1
+    # 94 场景字面不变（Linux full 层照跑，keeper 面不减）；Windows CORE-26 现进一步按 4 分片并行（7+7+6+6），
+    # 单分片墙钟时间压缩至 ~10m，同时保留 timeout-minutes: 60 与 gh6 预算-分区自洽契约。
+    # 纯文档 PR（仅修改非 tests/.github/.meta/gates 下的 *.md）在步级 fail-closed 放行，全量 94 场景仍由 selftest-linux 守卫。
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       PONYGO_TEST_LAYER: core
+      PONYGO_TEST_SHARD: ${{ matrix.shard }}/4
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+      - name: 检测变更面（纯文档 PR 免跑 Windows 核心集，fail-closed）
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run_tests=true" >> "$GITHUB_OUTPUT"
+            echo "非 PR 事件（${{ github.event_name }}）：执行 windows-core 分片 ${{ matrix.shard }}/4"
+            exit 0
+          fi
+          base_ref="${{ github.base_ref }}"
+          if ! files=$(git diff --name-only "origin/${base_ref}...HEAD" 2>/dev/null) || [ -z "$files" ]; then
+            echo "run_tests=true" >> "$GITHUB_OUTPUT"
+            echo "无法确定 PR diff 范围（fail-closed）：执行 windows-core 分片 ${{ matrix.shard }}/4"
+            exit 0
+          fi
+          docs_only=1
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              tests/*|.github/*|.meta/gates/*)
+                docs_only=0; break ;;
+              *.md)
+                ;;
+              *)
+                docs_only=0; break ;;
+            esac
+          done <<< "$files"
+          if [ "$docs_only" -eq 1 ]; then
+            echo "run_tests=false" >> "$GITHUB_OUTPUT"
+            echo "docs-only PR：跳过 windows-core 分片 ${{ matrix.shard }}/4（selftest-linux 全量 94 场景与 governance 门禁照常执行）"
+          else
+            echo "run_tests=true" >> "$GITHUB_OUTPUT"
+            echo "命中非文档变更：执行 windows-core 分片 ${{ matrix.shard }}/4"
+          fi
       - name: 配置本地治理钩子路径（git config 不入库）
+        if: steps.scope.outputs.run_tests == 'true'
         shell: bash
         run: git config core.hooksPath .githooks
       - name: 安装测试 YAML 依赖（PyYAML）
+        if: steps.scope.outputs.run_tests == 'true'
         shell: bash
         run: python3 -m pip install --disable-pip-version-check pyyaml
-      - name: bash tests/run.sh（core 层，Git Bash）
+      - name: bash tests/run.sh（core 层分片 ${{ matrix.shard }}/4，Git Bash）
+        if: steps.scope.outputs.run_tests == 'true'
         shell: bash
         run: bash tests/run.sh
 
