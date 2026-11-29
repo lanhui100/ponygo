@@ -185,6 +185,9 @@ jobs:
       - run: bash .meta/gates/shellcheck-ratchet.spec.sh
       # Wave C1 通用棘轮引擎负样本自检
       - run: bash .meta/gates/ratchet-verify.spec.sh
+      # Wave C2 源码/产物逐字节漂移门与负样本自检
+      - run: bash scripts/build-ponygo.sh --check
+      - run: bash scripts/build-ponygo.spec.sh
       - run: bash tests/acceptance/observe-b027/run-all.sh
       - run: |
           git config core.hooksPath .githooks
