@@ -25,7 +25,7 @@
 4. **被否掉的选择留痕吗**：每条记录是否强制带 `## Alternatives considered`（候选方案与落选原因）；rejected 目录是否非空。
 5. **覆盖面靠规则还是自觉**：触发条件是否**枚举化**（"命中任一即必须写"），还是靠一句"重要的要记"。
 
-**对照标杆**（dsh 实证，摘自 `../docs/methodology.md` §2）：implemented 604 篇 / proposed 26 / rejected 10 / archived 169（均含中文配对）；强制 `Alternatives` 节；触发条件枚举化（§2.5「非平凡变更 = 命中任一」）；`rejected/` 非空且带一行拒绝理由（§2.4）。
+**对照标杆**（dsh 实证，**以 `../docs/methodology.md` §0/§2 为唯一真源**；v3.4 快照：implemented 452 篇 / proposed 52 / rejected 8 / archived 930，均含双语配对）：强制 `Alternatives` 节；触发条件枚举化（§2.5「非平凡变更 = 命中任一」）；`rejected/` 非空且带一行拒绝理由（§2.4）。
 
 **这问的打分刻度**（供审计器校准，不替代细目）：
 
@@ -49,7 +49,7 @@
 3. **门有没有负样本证明**：每个实例门有没有同 Stem、同语言后缀的 negative sample spec（`foo.sh ↔ foo.spec.sh`、`foo.ps1 ↔ foo.spec.ps1`），还是"写了门但没人证明它能抓"；`ci-verify.sh` 是编排器而非实例门，框架内置 A1/A2/A6/A7/A8/A9 与实例门分开计分。
 4. **门本身有没有被管**：CI workflow 的形状是否被断言的（门也是代码，配置变更像任何变更一样要评审）。
 
-**对照标杆**（dsh 实例，§4）：lefthook（L1 pre-commit 6 项）+ GitHub Actions（L3 CI 9 个聚合 job）+ `scripts/` 机械验证脚本家族，**每个门通常配一个负样本 spec**（§4.5），`ci-workflow.spec.ts` 把整个 CI 形状钉死（§4.6）。
+**对照标杆**（dsh 实例，**以 `../docs/methodology.md` §4 为唯一真源**）：lefthook（L1 pre-commit 6 项 + L2 typecheck）+ GitHub Actions（`ci.yml`/`ci-windows.yml`/`ci-python.yml` 分面聚合）+ `scripts/` 机械验证脚本与单调收敛基线家族；**部分门配同名负样本 spec**（其余由模块级 spec 或 workflow 形状契约间接覆盖，实测覆盖率见 §4.5），`ci-workflow.spec.ts` 把整个 CI 形状钉死（§4.6）。
 
 **打分刻度**：
 
@@ -73,7 +73,7 @@
 3. **校准样例吗**：skill 是否带正反例成对的校准样例（把语义判断锚定到具体事实），还是没有样例的散文步骤。
 4. **调用权限分层吗**：重型 / 危险流程是否 `disable-model-invocation`（只许用户点名），还是任何流程都可被任意路由。
 
-**对照标杆**（dsh 实例，§3）：10 个技能，全带内联触发 + 证据面匹配；`dsh-translate-docs` 标 `disable-model-invocation: true`；校准样例刻意用"533 词归档、248 词保留"证明字数与结论无关（§3.2）。
+**对照标杆**（dsh 实例，**以 `../docs/methodology.md` §3 为唯一真源**；v3.4 快照：22 个技能）：全带内联触发 + 证据面匹配；双向调用权限控制（`dsh-translate-docs` 标 `disable-model-invocation: true`，`dsh-pr-description` 标 `user-invocable: false`）并配跨客户端元数据门禁；校准样例刻意用"533 词归档、248 词保留"证明字数与结论无关（§3.2）。
 
 **打分刻度**：
 
@@ -97,7 +97,7 @@
 3. **归档后冻结吗**：归档件是否哈希封印（append-only manifest），还是归档后仍可被随手编辑。
 4. **过期产物被隔离吗**：工作区搜索是否把 archive 排除（`.rgignore`），防陈旧事实按词法命中挤掉当前结果。
 
-**对照标杆**（dsh 实例，§2.3 / §7.3）：archived 169 篇 + append-only manifest（SHA-256 密封）+ `.rgignore` 隔离；rejected 10 篇全部集中在单一 class（其中绝大多数退场是"否决"而非"归档"）。
+**对照标杆**（dsh 实例，**以 `../docs/methodology.md` §2.3/§7.3 为唯一真源**；v3.4 快照：archived 930 篇 + append-only manifest 2790 条 SHA-256 密封 + `.rgignore` 隔离）：`rejected/` 8 篇跨多个 class 冻结否决判据（§7.3），归档与否决分流并存。
 
 **打分刻度**：
 

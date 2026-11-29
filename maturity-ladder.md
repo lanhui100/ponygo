@@ -30,10 +30,10 @@
 
 | 级 | 依赖的未交付物 | 交付前判据只能靠什么 |
 |---|---|---|
-| **L2 文档分层（部分）** | **doc-sync 门**——能把 tier 放置、slop（重复/历史叙事/手抄目录）清单、词数预算转成非零退出命令的脚本族（dsh 实证 43 叶（quick 21），ponygo 首版只交付"已激活清单"这一形状判据） | 已激活清单态机械可查；tier 放置正确性靠 review |
+| **L2 文档分层（部分）** | **doc-sync 门**——能把 tier 放置、slop（重复/历史叙事/手抄目录）清单、词数预算转成非零退出命令的脚本族（dsh 实证 41 叶（quick 21），最新计数以 `docs/methodology.md` §0 为准；ponygo 首版只交付"已激活清单"这一形状判据） | 已激活清单态机械可查；tier 放置正确性靠 review |
 | **L3** | **skill 资产化**——SKILL.md 五要素（触发式 description / 真相源清单 / 程序步骤 / 校准样例 / 验证报告格式）的模板 + 一个 skill 元数据门禁；以及"每三次重复资产化"的计数机制 | 靠 review（人工判断某流程是否已到"第三次重复"该入库；形状审计已由 `audit` 只读机械判定，基线技能与 `.meta/skills-library/` 安装副本**不计** L3 证据） |
 | **L4** | **归档哈希封印 + supersession 审计**——归档封印门 A6（`.meta/gates/archive-verify.sh`：append-only SHA-256 manifest，`check`/`seal` 位置子命令）与负样本自检 A7 **已交付**并接进 A1/A4；复活条件的形状判据 1.11 **已交付**（`verify-note.sh`）；仍未交付的是 supersession 范围审查程序（新增 note 触发旧 note 复查） | 归档目录存在可查；"封印是否被改过"由 A6 `check` 机械判定（哈希不符/缺条目/孤儿/重复 → exit 1）；复活条件这一节是否在场由 1.11 判定；**supersession 是否同变更处理仍靠 review** |
-| **L5** | **运行时不变量 + 生成物漂移门**——invariant（不变量）断言服务、`gen-* --check` 逐字节漂移门、分层 CI 调度器（run-gates 等价物）、workflow 形状契约 | 大部分靠 review；类型层的部分可 `tsc`，但语义层靠 review |
+| **L5** | **高阶机械守护 + 生成物漂移门**——OS 级围栏（fail-closed）/ 单调收敛基线棘轮、`gen-* --check` 逐字节漂移门、分层 CI 调度器（run-gates 等价物）、workflow 形状契约（注：dsh 已于 2026-09-30 退役运行时 invariant 断言服务，见 `docs/methodology.md` §6.4） | 大部分靠 review；类型层与基线棘轮可机械校验，语义层靠 review |
 
 **为什么停在 L2 而不是往前冲**：L3–L5 的每个等级都需要先交付一批**新的机械验证脚本**，而写这些脚本本身是有终身维护税的工程（P9 负空间）。首版把 L0–L2 的机制（决策入册 + 文档有家 + 承诺可验）先转起来，让飞轮启动，L3–L5 的脚本族由"菜单式选装"按需解冻（§3）。
 
