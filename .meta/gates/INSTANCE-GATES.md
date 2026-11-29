@@ -13,6 +13,7 @@
 | backlog 账本门（v3 批次日志） | `.meta/gates/backlog-gate.sh` | `.meta/gates/backlog-gate.spec.sh` | `.githooks/pre-commit`（哨兵块之外）+ `.github/workflows/ci.yml` 的 `governance` job（门与 spec 各占独立 step）+ `ponygo audit --run-specs` | 0 放行 / 非零拒绝；v2 过渡账本 → 只读兼容 + NOTE；账本缺失 → 明确跳过；布局不一致（有 `log/` 缺 `MODEL`）/ 未知模型 / 无 `node` → fail-closed |
 | 活动文档相对路径断链门 | `.meta/gates/md-links-verify.sh` | `.meta/gates/md-links-verify.spec.sh` | `.github/workflows/ci.yml` 的 `governance` job（门与 spec 各占独立 step）+ `ponygo audit --run-specs` | 0 零断链 / 1 检出断链或未知参数或缺少 `python3`（fail-closed）；排除 `archived/`、`backlog/legacy/`、`revisions/`、`.scratch/` |
 | 技能元数据与双向调用权限门 | `.meta/gates/skill-meta-verify.sh` | `.meta/gates/skill-meta-verify.spec.sh` | `.github/workflows/ci.yml` 的 `governance` job（门与 spec 各占独立 step）+ `ponygo audit --run-specs` | 0 全部合规 / 1 缺 frontmatter、name 与目录不符、缺 description、非法布尔或人机双禁死锁组合（fail-closed） |
+| Shell 静态检查单调收敛基线门 | `.meta/gates/shellcheck-ratchet.sh` | `.meta/gates/shellcheck-ratchet.spec.sh` | `.github/workflows/ci.yml` 的 `governance` job（门与 spec 各占独立 step）+ `ponygo audit --run-specs` | 0 存量基线精确匹配且零新增告警 / 1 新增或恶化告警、基线过期未 `--prune`、未知参数或缺失 `shellcheck`（fail-closed） |
 
 ## 承诺 → 非零退出命令
 

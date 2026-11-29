@@ -5167,7 +5167,7 @@ tree_sha() { # <目录> → 内容指纹（只读命令不得改动它）；缺�
 }
 
 # 库技能清单（spec §2 封闭清单）；list 的行序不作断言，按名字逐一查
-SKILL_LIB_NAMES='pg-delivery-checks pg-find-simplifications pg-doc-hygiene pg-test-reliability pg-upgrade-guide pg-gc-agent-notes'
+SKILL_LIB_NAMES='pg-delivery-checks pg-find-simplifications pg-doc-hygiene pg-test-reliability pg-upgrade-guide pg-gc-agent-notes pg-pr-description'
 
 # 形状完整的实例自有技能（frontmatter 触发式 description + 四节 = 五要素，spec §3.3）
 # 第 3 参传 calibration = 故意抽掉「## 校准样例」（A9 负样本；只抽这一节，其余保持齐全）
