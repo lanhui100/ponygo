@@ -615,7 +615,8 @@ OPTIONAL_UNIVERSE=".meta/skills-library/README.md .meta/skills-library/install.s
 .meta/skills-library/pg-delivery-checks/SKILL.md .meta/skills-library/pg-find-simplifications/SKILL.md \
 .meta/skills-library/pg-doc-hygiene/SKILL.md .meta/skills-library/pg-test-reliability/SKILL.md \
 .meta/skills-library/pg-upgrade-guide/SKILL.md .meta/skills-library/pg-gc-agent-notes/SKILL.md \
-.meta/skills-library/pg-pr-description/SKILL.md"
+.meta/skills-library/pg-pr-description/SKILL.md \
+.meta/skills-library/pg-public-content-check/SKILL.md"
 
 # ---------- 骨架缺口补齐（`ponygo init --repair-skeleton`；F3：并入 init，不新增顶层命令） ----------
 # 命令面固定六条（ADR 2026-08-30-six-command-surface）：骨架补缺是 init 的一个旗标，不是新命令。

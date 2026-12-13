@@ -270,6 +270,7 @@ standing orders→根 AGENTS.md + 理由链。
 
 - **当前状态，不写变更历史**：durable prose 禁 "previously/now/no longer"、禁 PR/提交/栈位；
   变更故事进 commit/PR/决策记录/postmortem；
+- **规范编码前即读**：编码与文档规范在动手修改前即加载遵循（而非仅提交前自审）；
 - **文档与代码同提交**：改行为/契约/配置的那次提交必须同步更新对应文档的家
   （dsh same-commit 规则）；纯机械/局部编辑豁免；
 - 注释与 JSDoc 陈述**完整契约**（行为/失败/时序/归属/模态/例外/后果），删叙事/走查/复述。
@@ -1639,7 +1640,7 @@ PONYGO_EOF
 
 
   # ---- 技能模板库（OPTIONAL_UNIVERSE 九文件，init 播种但不自动安装）----
-  mkdir -p "$META_DIR/skills-library"/{pg-delivery-checks,pg-find-simplifications,pg-doc-hygiene,pg-test-reliability,pg-upgrade-guide,pg-gc-agent-notes,pg-pr-description}
+  mkdir -p "$META_DIR/skills-library"/{pg-delivery-checks,pg-find-simplifications,pg-doc-hygiene,pg-test-reliability,pg-upgrade-guide,pg-gc-agent-notes,pg-pr-description,pg-public-content-check}
 
   if [ ! -f "$META_DIR/skills-library/README.md" ]; then
     cat > "$META_DIR/skills-library/README.md" <<'PONYGO_EOF'
@@ -2056,6 +2057,7 @@ pg-test-reliability	test_dirs	-	1	测试出现偶发失败或在修复后复发�
 pg-upgrade-guide	release_surface	-	1	仓库有发布面（CHANGELOG / tag / bin）时——破版升级要迁移指引，不靠口头约定
 pg-gc-agent-notes	archive_sealed	-	3	归档封印累积到一定量时——过期与重复语料要回收，否则检索面被稀释
 pg-pr-description	test_dirs	-	1	多人或 AI 代理协作提 PR 时——统一 Motivation/Changes/Testing/AI Usage 四段结构与透明披露
+pg-public-content-check	release_surface	-	1	仓库公开可见或对外发布时——提交前核查代码、注释、提交史、录屏与 PR 描述的准确性及防泄露边界
 PONYGO_EOF
   fi
 
@@ -2602,7 +2604,7 @@ PONYGO_EOF
     cat > "$META_DIR/skills-library/pg-pr-description/SKILL.md" <<'PONYGO_EOF'
 ---
 name: pg-pr-description
-description: 创建 PR 或在后续变更与评审轮次后同步更新 PR 描述时自动使用；规定 Motivation / Changes / Testing / AI Usage 四段结构、证据收据与 AI 参与度披露规则。
+description: 创建 PR 或在后续变更与评审轮次后同步更新 PR 描述时自动使用；规定 Motivation / Changes（含 Public-facing impact 披露）/ Testing（可见结论 + 折叠明细）/ AI Usage 四段结构与证据收据规则。
 user-invocable: false
 ---
 
@@ -2619,14 +2621,59 @@ user-invocable: false
 ## 固定四段结构（按顺序）
 
 1. **`## Motivation`**：一句话讲清为什么要改、解决什么缺陷或债务（可链接关联 Issue / ADR），不写实现流水账。
-2. **`## Changes`**：按文件或模块分组列出实际改动点、契约变化与受影响表面；只描述本 PR 相对 base 分支的净变化。
-3. **`## Testing`**：列出实际执行过的命令与可复跑结果（通过数/退出码/负样本覆盖）；未运行的测试诚实标注未跑，严禁把跳过冒充通过。
+2. **`## Changes`**：按文件或模块分组列出实际改动点、契约变化与受影响表面；只描述本 PR 相对 base 分支的净变化。若仓库公开可见或涉及对外可感知变更（配置、CLI、文案、用户数据流向、发布产物），须在折叠区外以粗体标签 **`Public-facing impact`** 写明对外影响与披露边界（可配合 `pg-public-content-check` 核查；无对外影响则显式写“无”）。
+3. **`## Testing`**：首段用 1–2 句**直接可见**的结论说清“已验证什么 + 仍未验证什么（如未覆盖平台/场景）”；随后用默认折叠的 `<details><summary>Test design and entries</summary>` 块承载详细测试设计与命令/结果明细（`</summary>` 与 `</details>` 后各留空行，确保 Markdown 正常渲染）。严禁把跳过冒充通过。
 4. **`## AI Usage`**：明确披露 AI 代理在本次 PR 中的参与范围（如需求调研、代码/门禁编写、测试生成、文档更新）以及人工复核/验收环节，便于评审者校准审查重点。
 
 ## 纪律
 
 - **拒绝空话与占位符**：不得残留 `TODO`、`[填写原因]` 或无实跑证据的“已充分测试”。
-- **与代码事实一致**：修改代码后若测试命令或改动范围变化，必须在合入前同步更新 PR 描述。
+- **与代码事实一致**：修改代码后若测试命令、对外影响或改动范围变化，必须在合入前同步更新 PR 描述。
+PONYGO_EOF
+  fi
+
+  if [ ! -f "$META_DIR/skills-library/pg-public-content-check/SKILL.md" ]; then
+    cat > "$META_DIR/skills-library/pg-public-content-check/SKILL.md" <<'PONYGO_EOF'
+---
+name: pg-public-content-check
+description: 当公开仓库或对外发布项目的变更涉及用户数据采集/存储/传输、产品或模型名称、外部链接、测试数据/录屏/截图、对外可见文案与配置项名称，或描述第三方插件与依赖时使用——在提交前按“准确性 × 披露边界”双问核查，并产出 PR 的 Public-facing impact 声明。
+---
+
+# pg-public-content-check —— 公开内容准确性与防泄露审查
+
+> 归属：`.meta/skills-library/` 可选模板库；按需执行 `bash .meta/skills-library/install.sh install pg-public-content-check` 安装至 `.agents/skills/`。
+> 定位：面向开源仓库或对外发布产物的通用防泄露与准确表达检查；私有内部仓库按需留空不装。
+
+## 真相源清单
+
+开工审查前先核对：
+1. 本仓常载命约（`AGENTS.md`）与文档标准（`docs/AGENTS.md`）。
+2. 变更涉及的模块 README / 配置文档 / 发布说明。
+3. 本次变更的完整公开面：跟踪文件、代码注释、提交信息、分支名、PR 标题与描述、测试 fixture 与截图/录屏。
+
+## 核心双问
+
+对变更中新增或修改的每一条对外陈述、名称、链接与样本数据，逐一过两问：
+
+1. **准确性（Accuracy）**：脱离内部讨论上下文的外部读者会如何理解这句话？该推断是否与实际行为一致且有实测/源码证据支撑？若行为与预期不符，改行为而非用模糊措辞遮掩。
+2. **披露边界（Disclosure）**：变更是否无意夹带内部代号、未公开产品/模型名、内部主机/路径、真实用户/客户/同事信息或私有环境变量？如有，替换为合成占位符；发布状态不明确时先向发起人确认。
+
+## 核查清单（四类高频风险）
+
+1. **用户数据与隐私**：变更若新增或扩大数据采集、本地落盘或网络上传，须在所属模块文档单一位置写清：发什么、发往哪、触发条件、默认开关（默认开启须首句点明）以及关闭方式。
+2. **非公开信息与测试样本**：示例与测试中的域名/IP/账号/路径一律使用 RFC 2606/5737 与明显合成占位符（如 `example.com`、`.test`、`192.0.2.0/24`、`user@example.com`、`/home/user`、`mock-model`）；录屏与截图须在隔离干净环境生成并在提交前复查。
+3. **对外承诺与第三方描述**：不为未验证的兼容性、性能或第三方工具背书；引用外部规范优先使用公开可访问链接。
+4. **提交历史卫生**：若本地未推送提交已混入敏感内容，须在推送前重写历史彻底清除（仅在后续提交删除仍会留在 git 历史中）；若已推送或发布，立即通知维护者按私有通道处理。
+
+## 校准样例
+
+- **拦截（应修改）**：测试 fixture 使用真实内网域名 `api.corp.internal` 或真实同事邮箱；PR 新增默认开启的遥测上报但未在文档与 `Public-facing impact` 说明关闭方式。
+- **放行（不必过度审查）**：内部纯重构且不改变对外行为/配置/文档/报错文案，在 PR `Public-facing impact` 显式标注“无”即可。
+
+## 输出与验证
+
+- 逐条列出发现项（文件路径/位置 + 命中维度 Accuracy 或 Disclosure + 修改建议）。
+- 若配合 `pg-pr-description`，同步给出可直接填入 PR `Changes` 段的 **`Public-facing impact`** 简短声明。
 PONYGO_EOF
   fi
 

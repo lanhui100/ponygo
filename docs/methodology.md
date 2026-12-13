@@ -1,7 +1,7 @@
 # 软件工程化经验沉淀：Notes × Skills × 门禁 × 文档分层
 
-> **状态**: v3.4 —— 按 deepseek-harness `v0.2.3-alpha.3`（`841f76d3c5`，2026-11-28）源码逐条复核后的机制修正、新实践升级与事实校准；将 deepseek-harness 从"叙述主体"降格为"实证案例"。v3.4 修正实验包命名反转、CI 拆分拓扑、技能更名与 15-Tier 文档分层，新增 Core Guidelines（G.3 伴生门禁）、单调收敛债务基线与技能双向调用控制（见版本记录）
-> **来源**: `.agents/notes/`（决策记忆）+ `.agents/skills/`（22 个流程技能）+ `lefthook.yml`/`.github/workflows/`（三层门禁）+ `docs/AGENTS.md` & `docs/core-guidelines/`（文档分层与编号设计规则）+ `scripts/`（机械验证、基线棘轮与生成器）—— 均为 deepseek-harness 实证配置
+> **状态**: v3.5 —— 按 deepseek-harness `dsh-v0.3.0-rc.1`（`bb6cdc3826`，2026-12-12）源码逐条复核后的机制退役、新增治理与事实校准；将 deepseek-harness 从"叙述主体"降格为"实证案例"。v3.5 记录加权审批 status/check run 退役与只读 review coverage 隔离，新增公开内容准确性与防泄露闭环（`dsh-public-content-check`）、7 套单调收敛基线、编译器迁移对等门与非墙钟性能预算门，并修正 `verify-*.ts` 负样本覆盖率分母口径（见版本记录）
+> **来源**: `.agents/notes/`（决策记忆）+ `.agents/skills/`（23 个流程技能）+ `lefthook.yml`/`.github/workflows/`（三层门禁）+ `docs/AGENTS.md` & `docs/core-guidelines/`（文档分层与编号设计规则）+ `scripts/`（机械验证、基线棘轮与生成器）—— 均为 deepseek-harness 实证配置
 > **用途**: 通用软件项目的工程化落地经验沉淀；deepseek-harness 是本文的一套完整实证案例（标注为"实例"的段落是其具体选型，等价物见括号）
 
 ---
@@ -25,15 +25,15 @@
 
 ## 0. 全景：这套体系由什么构成
 
-一个依赖编码代理（AI agent）为主要开发者的大型仓库，其工程化可析出为五个相互咬合的子系统。本文以 deepseek-harness（workspace 451 个包，其中 9 个 private、442 个发布；Node 引擎范围、Python SDK（软件开发工具包）、原生层）为**实证案例**陈述；每个子系统都有一个**机械可验证的影子（mechanical shadow，即"可被命令检验的痕迹"）**——这是本文全部方法论的支点。
+一个依赖编码代理（AI agent）为主要开发者的大型仓库，其工程化可析出为五个相互咬合的子系统。本文以 deepseek-harness（workspace 506 个包，其中 38 个 private、468 个发布；Node 引擎范围、Python SDK（软件开发工具包）、原生层）为**实证案例**陈述；每个子系统都有一个**机械可验证的影子（mechanical shadow，即"可被命令检验的痕迹"）**——这是本文全部方法论的支点。
 
-> 规模口径：按 `pnpm-workspace.yaml` 展开去重得 451 个 workspace 成员；逐包读 `private` 字段得 9 / 442。
+> 规模口径：按 `pnpm-workspace.yaml` 展开去重得 506 个 workspace 成员；逐包读 `private` 字段得 38 / 468。
 
 | 子系统 | 落地载体（dsh 实例） | 规模证据 | 守护者（机械验证面） | 本人验证命令 |
 |---|---|---|---|---|
-| 决策记忆 | `.agents/notes/` | implemented 452 活态 / proposed 52 / rejected 8 / archived 930 冻结（均含双语配对；归档另受 manifest 封印，2790 条 = 930×3 件） | verify-agent-note-format / classification / archived | `git ls-files .agents/notes \| wc -l`；依赖 dsh 脚本 |
-| 流程资产 | `.agents/skills/`（22 个流程技能） | 覆盖体验/UI/评审/PR描述/会话投影/测试可靠性/推送/文档/归档/简化/翻译/性能/升版/升级指南等 | `verify-skill-invocation-metadata` + review | 跨客户端调用元数据门禁见 §4.5；语义靠 review |
-| 强制体系 | lefthook（L1/L2）+ GitHub Actions（L3） | pre-commit 6 项、pre-push typecheck、CI 聚合 job + 36 个 workflow | run-gates + 基线棘轮 + 负样本 spec | `git config core.hooksPath` + 本地 `lefthook run` |
+| 决策记忆 | `.agents/notes/` | implemented 489 活态 / proposed 52 / rejected 8 / archived 930 冻结（均含双语配对；归档另受 manifest 封印，2790 条 = 930×3 件） | verify-agent-note-format / classification / archived | `git ls-files .agents/notes \| wc -l`；依赖 dsh 脚本 |
+| 流程资产 | `.agents/skills/`（23 个流程技能） | 覆盖体验/UI/评审/PR描述/公开内容防泄露/会话投影/测试可靠性/推送/文档/归档/简化/翻译/性能/升版/升级指南等 | `verify-skill-invocation-metadata` + review | 跨客户端调用元数据门禁见 §4.5；语义靠 review |
+| 强制体系 | lefthook（L1/L2）+ GitHub Actions（L3） | pre-commit 6 项、pre-push typecheck、CI 聚合 job + 41 个 workflow | run-gates + 7 套基线棘轮 + 负样本 spec | `git config core.hooksPath` + 本地 `lefthook run` |
 | 文档分层 | `docs/AGENTS.md` + `docs/core-guidelines/` + 各 AGENTS.md | 15-Tier 分类法（含编号化 Core Guidelines）、词数预算、slop checklist、双语配对 | doc-sync 41 叶（`docSyncLeafGates`，quick 21） | `pnpm run doc-sync`（dsh 实例） |
 | 架构不变量 | `AGENTS.md` + `docs/core-guidelines/` + packages/AGENTS.md | 注册即 effect、branded id、fail loud、fail-closed 沙箱、单调收敛基线等 | 类型 + 加载期拒绝 + OS 围栏 + 基线棘轮与顶层执行门禁 + 语义评审 | 类型层可 `tsc`；门禁见 §4.5；语义层靠 review |
 
@@ -99,12 +99,12 @@
 
 | Class | 覆盖 | dsh 规模（implemented 英，当前快照） |
 |---|---|---|
-| `feature` | 新用户/模型可见能力 | 78 |
+| `feature` | 新用户/模型可见能力 | 81 |
 | `bug-fix` | 修正缺陷或闭合 postmortem（事故复盘）暴露的缺口 | 25 |
 | `simplification` | 移除代码/行为/表面积，不加能力 | 18 |
-| `architecture` | **交付源码**的结构决策（包关系、运行时词汇） | 272 |
-| `process` | **代码周围**的工具/政策/工作流（门禁、包管理、vendoring（第三方代码收编）） | 41 |
-| `testing` | 测试基础设施与策略 | 18 |
+| `architecture` | **交付源码**的结构决策（包关系、运行时词汇） | 296 |
+| `process` | **代码周围**的工具/政策/工作流（门禁、包管理、vendoring（第三方代码收编）） | 46 |
+| `testing` | 测试基础设施与策略 | 23 |
 
 **architecture / process 分界线**：architecture 是关于交付的源码，process 是周边工具与工作流。`refactor`（重构）刻意缺席——它与 `simplification` 重叠，判别器"可观察行为是否改变"已被后者覆盖。
 
@@ -205,7 +205,7 @@ Status: <status>
 
 ---
 
-## 3. 流程资产化：22 个技能
+## 3. 流程资产化：23 个技能
 
 ### 3.1 SKILL.md 解剖（五要素 + dsh 新增模式）
 
@@ -218,7 +218,7 @@ description 自足性原则：技能路由发生在"只有摘要可见"的懒加
 | 技能 | 触发式 description（何时用） | 核心模式 |
 |---|---|---|
 | `dsh-pre-push-checks` | 推送/强推/标记 ready/声称 check 通过前，以及 `gh stack sync` 发布重写分支后 | 用 `change-scope --base` 精确刻画 outgoing diff；**按证据面选最小测试**（行为→聚焦测试、文档→doc-sync、模型可见→快照、包→build+hygiene+built smoke、真实提供者→e2e（端到端））；绝不手动重跑已过检查；`--force-with-lease=<branch>:<oid>` 保护历史重写；post-sync 四步验证 |
-| `dsh-code-review` | 评审 deepseek-harness 的 PR | 先 `change-scope` 定向，并按变更路径先打开 `docs/core-guidelines/`（按规则 ID 引用）与 `docs/defensive-patterns/` 再判 diff；6 条 blocking requirements（prose 语义评审、docs 匹配代码、core type docs 匹配、Cordis 归属与清理、证据存在、UI（用户界面）copy locale-owned）；19 项 manual checks；"一个可证实 blocker 的短评审 > 一串 nit" |
+| `dsh-code-review` | 评审 deepseek-harness 的 PR | 先 `change-scope` 定向，并按变更路径先打开 `docs/core-guidelines/`（按规则 ID 引用）与 `docs/defensive-patterns/` 再判 diff；6 条 blocking requirements（prose 语义评审、docs 匹配代码、core type docs 匹配、Cordis 归属与清理、证据存在、UI（用户界面）copy locale-owned）；含 **Public content** 审查项（核对 diff/commit/分支名/标题与 PR `Public-facing impact` 声明，漏报即 finding）；"一个可证实 blocker 的短评审 > 一串 nit" |
 | `dsh-doc-writing` | 新建/重构/评审/审计/迁移 Markdown 文档、README、文档站（原 `dsh-doc`） | **kind 系统**（package-group/reference/library/bundle 四模板，由机械事实推导预期 kind）；**fact-check 程序**（每个操作声明必须实跑，跑不了的删除或指名验证 owner）；voice rules（Summary 说能做什么、Dev Note 是唯一 slop 区、当前态禁历史）；quality criteria |
 | `dsh-prose-standard` | 写/审/修/裁剪/审计任何 prose（Markdown/JSDoc（JavaScript 文档注释）/注释/prompt/诊断/UI 串） | **输入契约**：缺 scope 就停、不推断不采访；`mode: automatic\|interactive` 控制提问不控制写权限；**完整命题保留**（actor/action/condition/modality/负面保证/归属/副作用一个不漏）；按位置规定必需覆盖；borderline 决策协议 |
 | `dsh-trim-cot-leakage` | 审计/修复像泄漏推理转写的 prose | 一句话测试：**HEAD 上的读者无任何会话转写/PR 线程/未提交草稿能否解析每个引用**；8 类 taxonomy（死会话引用/栈与 PR 视角/变更叙事/评审编排/自我辩护/转写/含糊计划残留/语言滑移）；**召回电池**（正则探针初筛 + 语义裁决）+ 承认每轮有漏网；overcorrection 陷阱清单 |
@@ -236,7 +236,8 @@ description 自足性原则：技能路由发生在"只有摘要可见"的懒加
 | `dsh-responsive-ui` | 设计或评审响应式布局、文本截断、标题折行、无障碍与移动端触控交互 | **极窄/宽屏无损适配**：禁硬编码固定像素宽高导致溢出；长文本有策略截断或 tooltip 展开；小屏下自动降级为折叠或抽屉，键盘导航焦点闭环 |
 | `dsh-official-plugin-artwork` | 绘制与审查官方/实验性插件的图标与预览视觉资产 | **视觉规范与包清单同步**：像素网格对齐、矢量比例、SVG 语义化透明度与高低色模式适配；同步登记至插件元数据清单 |
 | `cordis-styling-nitpicking` | 审查 Cordis 插件及入口可达模块的代码质量、单例与生命周期挂载 | **Cordis 生命周期洁癖**：单例状态显式释放、副作用双向清理对称（mount/unmount 必配对）、清理依赖在消费者退出前禁止提前销毁 |
-| `dsh-pr-description` | 创建 PR 或在后续变更/评审轮次后同步更新 PR 描述 | **`user-invocable: false`**（仅由模型按触发条件自动加载，不暴露为用户斜杠命令）；固定四段结构 `Motivation / Changes / Testing / AI Usage`；强制按级别与阶段披露 AI 使用（含 `AI-DECLARATION` 徽章）并在迭代后更新 |
+| `dsh-pr-description` | 创建 PR 或在后续变更/评审轮次后同步更新 PR 描述 | **`user-invocable: false`**（仅由模型按触发条件自动加载，不暴露为用户斜杠命令）；固定四段结构 `Motivation / Changes / Testing / AI Usage`；`Changes` 增补 **`Public-facing impact`** 披露；`Testing` 顶置 1–2 句可见结论（已验 + 未验）后跟默认折叠 `<details>` 明细；强制按级别与阶段披露 AI 使用并在迭代后更新 |
+| `dsh-public-content-check` | 变更涉及用户数据采集/传输、产品/模型名、外链、录屏/测试数据、对外文案/配置名或第三方插件描述时 | **准确性（Accuracy）× 披露边界（Disclosure）双问**：覆盖跟踪文件、提交史、分支名、PR 元数据与发布包注释；测试/示例强制 RFC 2606/5737 合成占位符，用户数据流向与关闭方式须单一真源说明；与 `dsh-pr-description`（`Public-facing impact`）及 `dsh-code-review` 闭环 |
 | `dsh-session-projection` | 创建、扩展或评审会话投影，或把会话派生恢复状态迁移进 Projection | **确定性状态恢复**：所有可恢复会话事实归 Projection 且通过宿主服务领域方法暴露（不外泄 handle）；`init`/`apply` 同步确定、禁 I/O 与副作用；检查点恢复+后缀重放必须与全量重放等价 |
 | `dsh-cua-macos-signing` | macOS 开发者源码运行 Computer Use、重建 helper 或切换 worktree 时主动触发 | **跨 worktree 权限复用**：主动建议创建独立于 DSH home 的固定本地签名身份替代 `ad-hoc`，避免每次重建或切 worktree 重复触发 macOS 辅助功能/录屏授权；遵循先推荐后授权原则 |
 
@@ -294,14 +295,14 @@ description 自足性原则：技能路由发生在"只有摘要可见"的懒加
 
 统一调度器 `scripts/run-gates.ts`（24 个 Mode：在原 18 个 Mode 基础上新增 `ci-coverage-shard` / `ci-bench-prebuilt` / `ci-build` / `ci-consumers-prebuilt` / `ci-web-snapshot-prebuilt` / `i18n`，支持构建产物复用与分片执行），支持依赖图、限流、allowFailure、整体 exit 1。
 
-- **ci.yml / ci-windows.yml / ci-python.yml（PR 拆分面）**：主 Linux PR 流水线 `ci.yml` 拆细为 `publisher-isolated`、`node-24`（静态门与 doc-sync）、`node-24-coverage` → `node-24-coverage-report`、`node-24-lint`、`node-24-bench`（→ `node-24-bench-report`）、`node-24-build`、`node-24-consumers`、`node-24-web-snapshot`、`node-compat`（22.19 / 24.9 / 26 矩阵），由 `all-checks-passed` 聚合固定 9 个 `needs`（`[publisher-isolated, node-24, node-24-coverage-report, node-24-lint, node-24-bench, node-24-build, node-24-consumers, node-24-web-snapshot, node-compat]`）；Windows 与 Python 已拆出为独立 workflow——`ci-windows.yml`（`windows-publisher` / `windows-build` / `windows-coverage` / `windows-native-tests` → 聚合 `windows-checks-passed`）与 `ci-python.yml`（`python-sdk` / `python-runtime` → 聚合 `python-checks-passed`）；
+- **ci.yml / ci-windows.yml / ci-python.yml（PR 拆分面）**：主 Linux PR 流水线 `ci.yml` 拆细为 `publisher-isolated`、`node-24`（静态门与 doc-sync）、`node-24-coverage` → `node-24-coverage-report`、`node-24-lint`、`node-24-bench`（→ `node-24-bench-report`）、`node-24-build`、`node-24-typecheck-cross-check`（双 TypeScript 大版本交叉校验）、`node-24-consumers`、`node-24-web-snapshot`、`node-compat`（22.19 / 24.9 / 26 矩阵），由 `all-checks-passed` 聚合必过 verdict；已移除无数据依赖的纯并发串行边（`2026-12-02-pr-ci-job-concurrency`），计划并发 worker 上限由 17 升至 21 并由 `ci-workflow.spec.ts` 锁死；Windows 与 Python 独立为 `ci-windows.yml`（`windows-coverage` 已由 `2026-11-27-windows-coverage-verdict` 纳入 `windows checks passed` 必过裁决）与 `ci-python.yml`（`python-sdk` / `python-runtime` → 聚合 `python-checks-passed`）；
 - **ci-master.yml**（push master）：`windows`（Wine-on-Linux）、`serial-linux-selfhosted` failover 演练（完整 unsharded primary 作为热备池）、`serial-windows`、`serial-macos`、`ssh-helper`、`python-runtime`、手动 runner 基准（`larger-runner-benchmark`/`consolidated-runner-benchmark`）；`cancel-in-progress: true`（"push 时不取消"的旧方案已被否决，见归档 note `2026-09-09-cancel-superseded-ci`）；
 - **运行池选择**：仓库变量 `DSH_CI_FAILOVER_LINUX`（`hosted`/`selfhosted`/`blacksmith`）与 `DSH_CI_FAILOVER_WINDOWS` 决定 hosted 故障时的替换池；聚合 job 跟随同一个 Linux 选择器，否则热备切换会把分支保护判决留在故障池上；
-- **AI 时代协作治理与其它 workflow**：新增**加权审批机器账号试点**（`weighted-approval-machine.yml` + `weighted-approval-review-event.yml`，见 `2026-11-18-weighted-approval-as-review`：把审批判决从易与 CI 混淆的 commit status 迁往独立机器账号原生 `APPROVE` 与标记状态评论，严格最小权限隔离——job token 读数据与写评论，PAT 校验 `/user` ID 后仅写/撤回审批）；PR 刷新工作流收敛为 **`rebase + rerere`**（`2026-11-19-prefer-rebase-with-rerere`：默认 rebase 保持线性历史并开启 `git config rerere.enabled true`，但刻意不设 `rerere.autoUpdate`，强制人工复核后再 stage，维持 `--force-with-lease`）；另有 `expected-filenames.yml`、`issue-policy.yml`、`pr-check-after-approve.yml`、`docs-pages.yml`、`sandbox.yml`/`e2e.yml` 与发布打包流，合计 **36 个 workflow**。
+- **AI 时代协作治理与其它 workflow**：**加权审批机器账号转正并退役旧 Check**（`2026-12-03-retire-weighted-approval-checks`）：Ruleset 强制要求机器账号原生 `APPROVE` 后，正式退役 `weighted approval` commit status 与 `weighted approval decision` check run（消除“等人工审批显示 CI 挂红”的假失败，回收 `statuses: write`/`checks: write` 权限）；评审覆盖面检查同步退役独立 `Policy / Reviewer Check`（`2026-12-08-review-coverage-in-weighted-approval`），改为无 PAT、无写权限的独立只读 `review_coverage` job，经版本化 JSON 契约嵌入审批状态评论（advisory，不阻塞合并）；PR 刷新工作流收敛为 **`rebase + rerere`**（`2026-11-19-prefer-rebase-with-rerere`：默认 rebase 保持线性历史并开启 `git config rerere.enabled true`，刻意不设 `rerere.autoUpdate`，维持 `--force-with-lease`）；另新增 `plugin-compat.yml`/`plugin-compat-publish.yml`/`linux-package.yml`/`dsh-linux-arm-runtime.yml`/`dsh-internal-release.yml` 等，合计 **41 个 workflow**。
 
 ### 4.5 机械验证脚本家族（scripts/）
 
-多数通过 run-gates 组合进 CI，**部分门配同名负样本 spec**（构造非法样例证明门会拒绝）：dsh 实测按 §4.5 逐一点名的脚本集——19 个 `verify-*`/`check-*`/覆盖率脚本中 **9 个**有同名 `*.spec.ts`（补齐 `verify-repository-references.spec.ts`，另 `run-gates` 自带 `run-gates.spec.ts`），13 个 gen 生成器中 9 个同名 spec；全仓口径 `scripts/verify-*.ts` 共 **91 个**、同名 `*.spec.ts` **37 个（≈41%）**。其余由模块级 spec（如 `archived-agent-notes.spec.ts` 覆盖 `verify-archived-agent-notes` 的实现）或 workflow 形状契约间接覆盖。"每个门都有负样本"是**目标**，不是现状——本文不把它写成现状。
+多数通过 run-gates 组合进 CI，**高比例门配同名负样本 spec**（构造非法样例证明门会拒绝）：dsh 实测全仓 `scripts/verify-*.ts`（不含 `.spec.ts`）共 **60 个**、同名 `verify-*.spec.ts` **43 个（≈71.7%）**，且本轮新增的 6 个 `verify-*.ts` 实现 **6/6（100%）** 负样本配对（注：v3.4 曾误将 `.spec.ts` 计入分母写为 `37/91 ≈ 41%`，当时去重口径实为 `37/54 ≈ 68.5%`，本版修正）；另 13 个 gen 生成器中 9 个配同名 spec，`run-gates` 自带 `run-gates.spec.ts`。其余由模块级 spec（如 `archived-agent-notes.spec.ts`）或 workflow 形状契约间接覆盖。"每个门都有负样本"是**目标**，新门已做到 100% 落地，存量仍有缺口——本文不把目标写成现状。
 
 - **verify-agent-note-format.ts**：头/状态语法（按 lifecycle 正则）、必备节、implemented 禁提案标题、Alternatives 与 grandfather 注释互斥；
 - **verify-agent-note-classification.ts** + **agent-note-tree.ts**（封闭集合源）：拒绝未知 lifecycle/class 目录、深度非法、非 `yyyy-mm-dd` 文件名、根 `INDEX.md`；
@@ -312,7 +313,8 @@ description 自足性原则：技能路由发生在"只有摘要可见"的懒加
 - **verify-md-links.ts / verify-md-wrap.ts / verify-mermaid.ts / verify-doc-refs.ts / verify-package-paths.ts / verify-subsystem-pages.ts / verify-doc-budgets.ts**：链接存在性 + fragment 命中真实 heading slug、单物理行、Mermaid 语法、源码注释里的 docs 引用漂移、包 README→subsystems 链接、词数预算；
 - **verify-translation-pairing.ts**：双语完整性 + 结构签名 + blob 哈希（§2.8）；
 - **verify-type-equiv.ts / verify-repository-references.ts / verify-export-jsdoc.ts / verify-concrete-terms.ts / verify-skill-invocation-metadata.ts**：`type-equiv` 条目的 1:1 校验（清单在 `scripts/type-equiv.manifest.json`）、仓库内引用可达、导出 JSDoc 完整性、禁用隐喻命名、跨客户端（Claude Code / Codex）技能调用权限元数据一致——把"应当如此"的语义诉求尽量下沉成可执行门；
-- **单调收敛基线门禁家族（`scripts/baseline-inventory.ts`）**：统一驱动 `verify-no-unknown-casts.ts`、`verify-cordis-root.ts`、`verify-css-selectors.ts`、`verify-empty-catch.ts` 四套 JSON 语法指纹基线（均带同名负样本 spec），辅以手工债务清单 `verify-plugin-entry-exports.ts`（`plugin-entry-existing-exports.ts`）——新违例立即拦截，`--prune` 仅删已清债务且在有新违例时拒绝写入，过期豁免反向报红；
+- **单调收敛基线门禁家族（`scripts/baseline-inventory.ts`）**：已扩展至 **7 套** JSON 语法指纹基线（原 `verify-no-unknown-casts.ts`/`verify-cordis-root.ts`/`verify-css-selectors.ts`/`verify-empty-catch.ts` + 新增 `verify-no-nested-ternary.ts`［对应 `G.5`］/`verify-no-new-deprecated-api-uses.ts`/`verify-typed-errors.ts`，全部配同名负样本 spec），辅以手工债务清单 `verify-plugin-entry-exports.ts`——新违例立即拦截，`--prune` 仅删已清债务且在有新违例时拒绝写入，过期豁免反向报红；
+- **高阶迁移与确定性性能门（dsh v0.3 新增模式）**：① **编译器双轨对等门**（`2026-11-28-typescript-7-native-compiler`）：单入口包装 `tsc-compat` + `verify-typescript-compiler.ts`（禁绕过入口、锁版本、防 linter 静默换后端）+ `verify-compiler-parity.ts`（跨编译器逐字节产出比对）+ CI 跨大版本 `typecheck-cross-check`；② **非墙钟确定性性能预算门**（`2026-12-01` 四项：首轮对话延迟、投影缓存启动、Cordis 分配计数预算、工作区启动 I/O 次数），以分配/I/O 计数替代易受共享 runner 抖动影响的纯墙钟时间；
 - **gen-*.ts --check 家族**（`gen-cordis-catalog`/`gen-client-catalog`/`gen-tool-catalog`/`gen-config-catalog`/`gen-persistence-catalog`/`gen-session-format-catalog`/`gen-cli-help`/`gen-dependency-catalog`/`gen-official-bundle-catalog`/`gen-doc-graphs`/`gen-module-graph`/`gen-tsconfig-paths`/`gen-third-party-notices` 等）：**生成物漂移门**——再生成后与已提交产物逐字节比较，生成目录永不手编（`gen-scoped-events` 已随运行时 invariant 插件族一同删除，§6.4）；
 - **run-gates.ts / ci-workflow.spec.ts**：门调度器 + **workflow 形状契约**（断言 ci.yml 必须有某 job、concurrency 表达式的确切值、push-reachable job 集合被钉死）。
 
@@ -385,7 +387,7 @@ dsh 把"事实"按职责分到 **15 个 tier**，**每一 tier 的 Job 与该 ti
 | subsystems/ | 每子系统一参考页（类型定义 + 生成 API） | 行为叙事 |
 | Agent Notes | 活动决策记录（当前态现在时） | 迁移计划/验收清单/spec-speak |
 | defensive-patterns/ | 审查中捍卫的规则集（按工件划分的已知缺陷类审查检查） | 类型定义/运行时理由（→ subsystems / Agent Notes）/ 通用编码设计规则（→ core-guidelines/） |
-| core-guidelines/ | 编号化通用编码设计规则（类 C++ Core Guidelines，按 general/frontend/backend/data-exchange/prompt 分文件，依 `G.1` 标准格式编写，评审可按稳定 ID 引用；`G.3` 要求脚本可查规则必同提交配门禁） | 业务域规则（→ 包 README / subsystems / Agent Notes）/ 单工件缺陷检查（→ defensive-patterns/） |
+| core-guidelines/ | 编号化通用编码设计规则（类 C++ Core Guidelines，按 general/frontend/backend/data-exchange/prompt 分文件，已扩展至 `G.4`–`G.8`、`F.1`；根 `AGENTS.md` 已将其从完成前自审前移至 `## Coding standards` 编码前必读；`G.3` 要求脚本可查规则必同提交配门禁） | 业务域规则（→ 包 README / subsystems / Agent Notes）/ 单工件缺陷检查（→ defensive-patterns/） |
 | postmortem/ | 事故故事（唯一允许战争叙事层） | —— |
 | Persistence 历史与格式 | 类型变更记录、发布差异对比与持久化历史格式 Schema | 纯运行时行为变更/当前契约 |
 | cookbook/ | 带编号验证步的 how-to | 设计理由（→ note） |
@@ -426,7 +428,7 @@ dsh 把"事实"按职责分到 **15 个 tier**，**每一 tier 的 Job 与该 ti
 ### 5.5 postmortem / snapshots / 证据链
 
 - **postmortem/**：编号 0001+，事故作用域参考——年表记录证据而非教学顺序；保留事故序列/证据/因果链/影响/预防，删重复说服与不确立因果的实现细节；双语配对（dsh 实测：`docs/postmortem/0001`–`0004` 共 4 篇 + README，各带 `.zh.md` + `.i18n.yaml`）；
-- **snapshots/**：keyless recorded-session 回放，穿过 shipped profiles 跑（dsh 实测：位于**仓库根** `snapshots/` 而非 `docs/`，4 组 acp 9 / sdk 47 / session 239 / web 83 共 378 个 `snapshot.yml`，另有 `packages/test-support/session-snapshot` fixtures 9 个，合计 387 个）；回放入口是**世代号最高的** `session[.vN].jsonl`（子角色 `session.<ordinal>[.vN].jsonl`），`snapshot.yml` 钉住 profile/composition/header 类与 sidecar 归属。**模型可见 ⟺ 已记录**：凡到达模型请求的东西必须能从会话日志重建；新模型可见输入要求新 session event；
+- **snapshots/**：keyless recorded-session 回放，穿过 shipped profiles 跑（dsh 实测：位于**仓库根** `snapshots/` 而非 `docs/`，4 组 acp 11 / sdk 68 / session 365 / web 87 共 531 个 `snapshot.yml`，另有 `packages/test-support/session-snapshot` fixtures 9 个，合计 540 个）；回放入口是**世代号最高的** `session[.vN].jsonl`（子角色 `session.<ordinal>[.vN].jsonl`），`snapshot.yml` 钉住 profile/composition/header 类与 sidecar 归属。**模型可见 ⟺ 已记录**：凡到达模型请求的东西必须能从会话日志重建；新模型可见输入要求新 session event；
 - **GUI 证据链**：改产品可见 GUI 行为的 PR 必须带真实服务器 + 真实模型轮录制的 GIF（record-browser-gif）——一次演示 = 一次孤立运行，禁 fixture/mock/合成事件。
 
 ---
@@ -442,11 +444,11 @@ dsh 把"事实"按职责分到 **15 个 tier**，**每一 tier 的 Job 与该 ti
 | 方向感知版本 | 单调 `SESSION_FORMAT_VERSION`（实测 **4**，`packages/core/session/src/types.ts:90`）；读取三分支：等版本→读；更高版本→拒绝并提示升级；更低版本→内存内相邻迁移链（源字节与 inode 不变） | bump 判据是"既有判别字段无法阻止不安全解读"——**结构差异本身不足以 bump**；权威页 `docs/session-format-status.md` 把 writer / 接受基线 / 已发布格式分开 |
 | 类型印记（Branded） | `packages/util/brand/src/index.ts`：`Branded<B>`、`BrandedNumber<B>` + `brandString`/`brandNumber`，零运行时开销 | 只用于**跨边界不透明的 id**（`SessionId`/`ToolCallId`/`SessionLogOffset` 等）；裸 string 无法赋值，编译器先于运行时判错 |
 | OS 级围栏（fail-closed） | 三模式 `read-only`/`workspace-write`/`danger-full-access` + 封闭升级梯；后端 Linux `bwrap`→`landlock-run`（原生 addon）、macOS `sandbox-exec`/Seatbelt、Windows 受限令牌 ACL；`fs-sandbox` 在用户态对写操作加同策略围栏 | 拒绝面是**逐后端 errno 方言**（EROFS / EACCES / EPERM / access is denied）；后端不可用即 `SANDBOX_UNAVAILABLE` **拒绝免隔离运行**——宁可不跑，也不降级放行 |
-| 单调收敛基线（Ratchet） | `scripts/baseline-inventory.ts` 驱动 4 份语法指纹 JSON 基线（`no-unknown-casts`/`cordis-root`/`css-selectors`/`empty-catch`）+ 手工债务清单（`plugin-entry-existing-exports.ts`/`LEGACY_PREFIXED_EXPERIMENTAL_PACKAGE_DIRECTORIES`）；与 `docs/core-guidelines/` 规则 `G.3` 配套 | **新代码零容忍、存量债务只减不增**：`--prune` 只删已清条目且有新违例时拒绝写入，过期豁免反向报红；解决大仓立新规时“先改全仓成本过高 vs 不设门禁继续腐烂”的僵局 |
+| 单调收敛基线（Ratchet） | `scripts/baseline-inventory.ts` 驱动 **7 份**语法指纹 JSON 基线（`no-unknown-casts`/`cordis-root`/`css-selectors`/`empty-catch`/`no-nested-ternary`/`no-new-deprecated-api-uses`/`typed-errors`）+ 手工债务清单（`plugin-entry-existing-exports.ts`/`LEGACY_PREFIXED_EXPERIMENTAL_PACKAGE_DIRECTORIES`）；与 `docs/core-guidelines/` 规则 `G.3`/`G.5` 配套 | **新代码零容忍、存量债务只减不增**：`--prune` 只删已清条目且有新违例时拒绝写入，过期豁免反向报红；解决大仓立新规时“先改全仓成本过高 vs 不设门禁继续腐烂”的僵局 |
 
 ### 6.2 一行不变量主题表（dsh AGENTS.md 实况）
 
-显式 > 隐式（`resolve(request): Spec`，禁隐藏 `?? default`）· fail loud（配置错误在自足时 loading 期爆炸，否则最早可解析点爆炸；空 catch 必须点名错误且只包一条语句）· 边界验证同进程信任（trust TypeScript at typed same-process boundaries，验证只发生在 parser/config/queued/model-tool JSON/durable-file/worker/process/wire）· 注册即 effect 返回 disposer · 封闭 union assertNever + merge 可扩展 union 走有记录的默认分支 · **跨边界不透明 id 一律 Branded**（非裸 string）· waterfall 必须 next() · Model-visible ⟺ logged · 禁硬编码 tunables（部署可变选择 = 验证过的 Config 字段，`DEFAULT_*` 常量不是可配置性）· 源码平面与产物平面永不混合 · 编译面显式（Host/Client 面叶配置 + 仅 solution 根）· **禁新增 `as unknown` 断言 / `ctx[Context.root]` 读取 / 插件入口非 loader·Service·Error 值导出**（单调收敛基线棘轮，只减不增）· **新规则凡脚本可查必同提交配门禁**（Core Guidelines `G.3`）· **产品可见文案 locale-owned**（`verify-client-ui-i18n` 拒硬编码）· `cordis.yml` 裸插件必须登记进 resolver manifest 的 `dependencies` · 两套 SDK（TS/Python）同 PR 投影 loop 契约 · 快照所有权归场景（`snapshots/AGENTS.md`）· 新行为走插件扩展点，改 agent-loop 必须同变更更新 `docs/architecture.md` · 破坏对外可感知契约必须配升级指南。
+显式 > 隐式（`resolve(request): Spec`，禁隐藏 `?? default`）· fail loud（配置错误在自足时 loading 期爆炸，否则最早可解析点爆炸；空 catch 必须点名错误且只包一条语句）· 边界验证同进程信任（trust TypeScript at typed same-process boundaries，验证只发生在 parser/config/queued/model-tool JSON/durable-file/worker/process/wire）· 注册即 effect 返回 disposer · 封闭 union assertNever + merge 可扩展 union 走有记录的默认分支 · **跨边界不透明 id 一律 Branded**（非裸 string）· waterfall 必须 next() · Model-visible ⟺ logged · 禁硬编码 tunables（部署可变选择 = 验证过的 Config 字段，`DEFAULT_*` 常量不是可配置性）· 源码平面与产物平面永不混合 · 编译面显式（Host/Client 面叶配置 + 仅 solution 根）· **禁新增 `as unknown` 断言 / `ctx[Context.root]` 读取 / 嵌套三元（`G.5`）/ 废弃 API 调用 / 非强类型错误 / 插件入口非 loader·Service·Error 值导出**（7 套单调收敛基线棘轮，只减不增）· **Core Guidelines 编码前必读且可查规则必同提交配门禁**（`## Coding standards` + `G.3`）· **公开内容准确性与防泄露闭环**（`dsh-public-content-check` × PR `Public-facing impact` × `dsh-code-review`）· **产品可见文案 locale-owned**（`verify-client-ui-i18n` 拒硬编码）· `cordis.yml` 裸插件必须登记进 resolver manifest 的 `dependencies` · 两套 SDK（TS/Python）同 PR 投影 loop 契约 · 快照所有权归场景（`snapshots/AGENTS.md`）· 新行为走插件扩展点，改 agent-loop 必须同变更更新 `docs/architecture.md` · 破坏对外可感知契约必须配升级指南。
 
 ### 6.3 捍卫层分布（P6 再应用）
 
@@ -501,9 +503,9 @@ rejected（8 篇保留：`simplification/` 7 + `architecture/` 1——**不是**
 
 对任何项目依次回答，**先找磁盘证据再打分，不看 README 自述**：
 
-1. **决策记在哪？** 有没有专门载体？覆盖面靠规则还是靠自觉？被击败的选项有没有留痕？（对照：dsh 有 452 篇 implemented + 强制 Alternatives 节 + 枚举化触发）
-2. **承诺怎么强制？** 文档里的"必须/禁止"有几条变成了非零退出命令？强制是单点（本地 hook）还是分层（本地+CI）？**门有没有负样本证明**？（对照：dsh 的 verify 脚本 + 基线棘轮 + spec 配对 + workflow 形状契约）
-3. **重复劳动怎么复用？** 高频+高判断力流程是口传、一次性交接文件，还是入库的可复用资产？技能是否带触发式 description + 校准样例？（对照：dsh 22 个技能，全带内联触发 + 证据面匹配 + 跨客户端权限门禁）
+1. **决策记在哪？** 有没有专门载体？覆盖面靠规则还是靠自觉？被击败的选项有没有留痕？（对照：dsh 有 489 篇 implemented + 强制 Alternatives 节 + 枚举化触发）
+2. **承诺怎么强制？** 文档里的"必须/禁止"有几条变成了非零退出命令？强制是单点（本地 hook）还是分层（本地+CI）？**门有没有负样本证明**？（对照：dsh 60 个 verify 脚本中 43 个同名 spec［≈71.7%］+ 7 套基线棘轮 + workflow 形状契约）
+3. **重复劳动怎么复用？** 高频+高判断力流程是口传、一次性交接文件，还是入库的可复用资产？技能是否带触发式 description + 校准样例？（对照：dsh 23 个技能，全带内联触发 + 证据面匹配 + 跨客户端权限门禁 + 公开内容防泄露闭环）
 4. **过时的怎么退场？** 归档机制存在吗？归档后是否冻结（哈希封印）？工作区里有没有过期产物堆积？（对照：dsh 的 archived/930 篇 + append-only manifest（2790 条）+ `.rgignore` 隔离）
 
 评分纪律：每问 0–10 分；每个缺口 → 一个最小改进动作；缺口之间找杠杆——**强制层是其他三层的放大器**，资源不足时优先投它。
@@ -563,3 +565,7 @@ rejected（8 篇保留：`simplification/` 7 + `architecture/` 1——**不是**
   - **机制修正（P0）**：§4.5 `check-workspace-constraints.ts` 实验包命名规则按 `2026-11-04-unprefixed-experimental-package-names` 反转（新实验包禁用 `experimental` 前缀，旧前缀包收拢进只减不增列表）；§4.4 CI 拓扑按拆分实况更新（`ci-windows.yml` / `ci-python.yml` 独立，`ci.yml` 聚合 9 job 重排）；§3.2 `dsh-doc` 更名为 `dsh-doc-writing` 且 §0/§4.5 登记 `verify-skill-invocation-metadata.ts`；§0/§5.1 文档分层由 14-Tier 升至 15-Tier（新增 `core-guidelines/`，收窄 `defensive-patterns/` 边界）。
   - **新哲学与实践升级**：P2 补充 `Core Guidelines G.3`（脚本可查的新规则必同提交配门禁并入存量基线）；§6.1 新增第六种铸造工艺「单调收敛基线（Ratchet）」并与 §4.5 `scripts/baseline-inventory.ts` 四套 JSON 基线及 `verify-plugin-entry-exports` 联动；§3.3 技能权限分层升级为双向正交控制（`disable-model-invocation` × `user-invocable`）；§3.2 增补 `dsh-pr-description`（四段 PR 结构与 AI Usage 披露）、`dsh-session-projection`、`dsh-cua-macos-signing`；§4.4 增补加权审批机器账号试点与 `rebase + rerere` 刷新策略；§0 标注 API 契约治理已进入提案态（`proposed/process/2026-11-05-stable-api-policy.md`）。
   - **事实数字（P1）**：§0 包数 366→**451**（9/442）、notes 296/42/8/924→**452/52/8/930**（manifest 2772→**2790**）、技能 19→**22**、workflow 25→**36**、`run-gates.ts` 18→**24 Mode**、doc-sync 43→**41 叶**（quick 21）；§3.2 code-review 17→**19** manual checks；§4.5 `verify-*.ts` 30/76→**37/91**（≈41%）、点名 19 项中 8→**9** 同名 spec；§5.3 词数预算 `AGENTS.md` ≤2120 / `packages/README.md` ≤1100（7 项全绿）；§5.5 snapshots 363→**387**（378+9）；§2.1/§7.3/§9 同步更新。
+- **v3.5（对 dsh `dsh-v0.3.0-rc.1` / `bb6cdc3826` 的源码复核与机制演进升级）**：对照 2026-12-12 上游 1,367 个提交逐项核实，完成退役机制更新、新增治理模式吸收与统计口径修正：
+  - **机制退役与修正（P0）**：§4.4 加权审批机器账号由试点转正并正式退役旧 `weighted approval` commit status、`weighted approval decision` check run 与独立 `Policy / Reviewer Check`（`2026-12-03`/`2026-12-08`），评审覆盖面改由无 PAT/无写权限的只读 `review_coverage` job 经版本化 JSON 嵌入状态评论；§4.4 移除纯并发串行边（并发上限 17→21）、Windows 覆盖率纳入必过裁决、新增 `node-24-typecheck-cross-check`；§4.5 修正 v3.4 `verify-*.ts` 负样本覆盖率分母误含 `.spec.ts` 的统计口径（37/54→当前 **43/60 ≈ 71.7%**，本轮新增 6/6 全配对）。
+  - **新增治理模式**：§3.2 增补第 23 个技能 `dsh-public-content-check`（准确性 × 披露边界双问）并与 `dsh-pr-description`（`Public-facing impact` + `<details>` 折叠明细）及 `dsh-code-review` 闭环；§4.5/§6.1 单调收敛基线由 4 套扩至 **7 套**（新增 `no-nested-ternary`/`no-new-deprecated-api-uses`/`typed-errors`）；§4.5 补录编译器双轨对等门（`tsc-compat` + `verify-compiler-parity`）与非墙钟确定性性能预算门（4 项）；§5.1/§6.2 同步 Core Guidelines 扩展至 `G.4`–`G.8`/`F.1` 并从自审前移至 `## Coding standards` 编码前必读。
+  - **事实数字（P1）**：§0 包数 451→**506**（38/468）、notes 452/52/8/930→**489/52/8/930**（manifest 2790）、技能 22→**23**、workflow 36→**41**、§5.5 snapshots 387→**540**（531+9）；§2.1/§9 同步更新。
