@@ -11,7 +11,7 @@ Status: implemented
 1. **方法论升级至 v3.5（`docs/methodology.md` + `audit/scorecard.md`）**：对照 `dsh-v0.3.0-rc.1`（`bb6cdc3826`）源码更新退役机制（加权审批旧 Check 退场与无写权限只读 `review_coverage` 隔离）、新增治理模式（公开内容准确性与防泄露闭环、7 套基线棘轮、编译器双轨对等门与非墙钟性能预算门、Core Guidelines 编码前必读），修正 `verify-*.ts` 负样本覆盖率口径（`43/60 ≈ 71.7%`）并同步全量实证规模数字与记分卡标杆。
 2. **升级可选技能 `pg-pr-description`**：保留 `user-invocable: false`，在 `Changes` 段增补 `**Public-facing impact**` 披露要求，将 `Testing` 段改为“1–2 句可见结论（已验 + 未验）+ 默认折叠 `<details>` 明细”，并同步至 `src/01-skeleton-templates.sh`。
 3. **上架可选技能 `pg-public-content-check`**：在 `.meta/skills-library/`、`catalog.tsv`（`evidence_kind=release_surface`）、`src/01-skeleton-templates.sh`、`src/08-status-upgrade-retire.sh`（`OPTIONAL_UNIVERSE`）与 `tests/run.sh`（`SKILL_LIB_NAMES`）同步登记通用版公开内容准确性与防泄露审查技能，按需安装、不增加私有仓库维护税。
-4. **模板文案微调**：在 `docs/AGENTS.md` 与骨架 `docs/AGENTS.md` 模板中明确编码与文档规范须在“编码前即读即守”，而非仅提交前自审。
+4. **宪法与模板常载前移**：在 `.meta/constitution/constitution.md` 新增常载命约第 8 条“编码前先读规范”并通过 `ponygo sync` 投影至根 `AGENTS.md` / `CLAUDE.md`，同步更新 `src/01-skeleton-templates.sh` 宪法模板与 `docs/AGENTS.md`（只落 1–2 行常载指针，不将前端/语言专有细则抄入宪法）。
 5. **保持克制（不进脚手架）**：编译器双轨对等门、非墙钟性能预算门与加权审批工作流强绑定特定技术栈或 GitHub 组织 Ruleset，只沉淀于 `docs/methodology.md` 作为高阶模式，不写入 `ponygo` CLI 骨架（遵循 P9 负空间原则）。
 
 ## Alternatives considered
