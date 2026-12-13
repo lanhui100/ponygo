@@ -5,7 +5,7 @@
 > 每条命约 1-3 行，必须是"约定"而非"故事"；每条链到原理层——指 ponygo 框架仓库的
 > `docs/methodology.md`：<https://github.com/lanhui100/ponygo/blob/main/docs/methodology.md>。
 > 原理层唯一真相源在框架仓库，实例不复制——复制即漂移。
-> 这是每次会话必载、不可被后续指令覆盖的**常驻约束**。下方 7 条为本仓命约，实例化时可增删，但保留最少 3 条。
+> 这是每次会话必载、不可被后续指令覆盖的**常驻约束**。下方 8 条为本仓命约，实例化时可增删，但保留最少 3 条。
 
 1. **决策必须入册且带 Alternatives**——任何非平凡变更（行为 / 架构 / 契约 / 流程 / 测试策略变更，命中任一）都要落到 `.agents/notes/{lifecycle}/{class}/` 下的一条决策记录，且必含 `## Alternatives considered`（候选方案与落选原因）。口头决定、只存在于聊天/PR 讨论里的"为什么这样/为什么不那样"视为未发生。
    链：P1 记忆瓶颈原理、methodology §2.5 触发规则、§2.4 格式契约。
@@ -27,6 +27,9 @@
 
 7. **临时产物统一下沉**——中间脚本、日志与截图必须进入 `.scratch/<yyyy-mm-dd>-<topic>/`；完整契约见 `docs/AGENTS.md`「Scratch Hygiene」。`bash .meta/gates/scratch-hygiene.sh` 机械拦截可判的三类（已跟踪 `.scratch/` 条目、`.gitignore` 缺声明、发布/安装链引用 `.scratch`）；「平铺源码旁」由 review 判断，门禁不覆盖。
    链：P3 载体分工原理、P2 可验证性原理。
+
+8. **编码前先读规范**——动手修改代码前先阅读并遵循本项目编码与文档规范（如 `docs/AGENTS.md` 及项目自建的 `docs/core-guidelines/`），而非留到提交前才自审；凡脚本可查的新规范按 G.3 同提交配门禁。
+   链：P2 可验证性原理、methodology §5.1（Core Guidelines 编码前必读）。
 
 ---
 
