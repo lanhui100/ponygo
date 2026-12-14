@@ -67,15 +67,45 @@ projection_block_body() { # <file> <begin_ln> <end_ln> → 块内正文（\r 归
   awk -v a="$2" -v b="$3" 'NR>a && NR<b { sub(/\r$/, ""); print }' "$1"
 }
 
+# projection_resolve_target <path>：穿透符号链接，打印真实写入路径（不存在的路径原样打印）。
+#
+# 为什么必须穿透（2026-12-14）：`CLAUDE.md -> AGENTS.md` 是常见实例布局（同一份常载命约
+# 两处可见，避免两份独立副本各自漂移）。projection_write 的 mv 原子替换会把**链接本身**
+# 换成普通文件——一次 sync 之后链接静默消失，两个文件从此成为各自演化的副本。
+# 解析规则：逐跳 readlink，相对目标按链接所在目录拼接；超过 40 跳视为链环拒绝
+# （与 Linux 内核对 ELOOP 的上限同值，不是随手取的数）。
+projection_resolve_target() { # <path> → 真实路径（非链接原样输出；链环/不可解析 → 非零）
+  local p="$1" t="" n=0
+  while [ -L "$p" ]; do
+    t=$(readlink "$p" 2>/dev/null) || return 1
+    [ -n "$t" ] || return 1
+    case "$t" in
+      /*) p="$t" ;;
+      *)  p="$(dirname "$p")/$t" ;;
+    esac
+    n=$((n + 1))
+    [ "$n" -le 40 ] || return 1
+  done
+  printf '%s\n' "$p"
+}
+
 # projection_write <target> <body>：把 canonical 块写进 target（写入路径的唯一实现）。
 #   · 无标记区：整块追加（文件末行无换行时先补一个 \n，避免把用户末行粘进 BEGIN）
 #   · 恰一对合法标记区：只替换块内正文，块外用户字节逐行原样保留（顺序不变）
 #   · 标记区结构损坏（缺 END / 重复 / 倒序）：不猜、不写，返回非零交调用方报「手工清理」
+#   · target 是符号链接：写到链接的真实目标，**保留链接本身**（见 projection_resolve_target）；
+#     解析失败（链环）→ 不写、返回非零（不静默把链接换成普通文件）
 # body 走 stdin（`-`）交给 awk，**禁用 `awk -v body=`**：-v 会解释反斜杠转义
 # （\n、\t、\\ 等被吃掉，PF-18 字节不保真——spec-ponygo-v0-v1.1.md P2-4 已知缺陷）。
 projection_write() {
-  local target="$1" body="$2"
+  local name="$1" target="$1" body="$2"
   local begin="$SYNC_BEGIN" end="$SYNC_END"
+  if [ -L "$name" ]; then
+    target=$(projection_resolve_target "$name") || {
+      printf 'ponygo: %s 是符号链接但无法解析（链环）——投影未写入；修好该链接（或改成普通文件）后重跑 sync\n' "$name" >&2
+      return 1
+    }
+  fi
   if [ ! -f "$target" ]; then
     canonical_block "$body" > "$target"
     return $?

@@ -771,6 +771,31 @@ s05_sync_idempotent() {
   run_cli "$T" sync
   h2=$(md5sum "$T/AGENTS.md" | awk '{print $1}')
   assert_eq "sync 幂等（二次投影内容不变）" "$h1" "$h2"
+  # 符号链接布局：CLAUDE.md -> AGENTS.md（单一真源，一份字节两处可见）。
+  # 回归来源（2026-12-14）：projection_write 的 mktemp + mv 原子替换换掉的是**链接本身**，
+  # 一次 sync 就把 120000 变成 100644，两份副本从此各自演化——而输出仍报「已投影」。
+  local TL; TL=$(new_case)
+  run_cli "$TL" init
+  write_constitution_filled "$TL"
+  printf 'ai-surface: on\n' >> "$TL/.meta/meta.yaml"
+  rm -f "$TL/CLAUDE.md"
+  if ln -s AGENTS.md "$TL/CLAUDE.md" 2>/dev/null && [ -L "$TL/CLAUDE.md" ]; then
+    run_cli "$TL" sync
+    assert_eq "符号链接布局下 sync exit 0" 0 "$R_RC"
+    [ -L "$TL/CLAUDE.md" ] && ok "sync 后 CLAUDE.md 仍是符号链接（未被 mv 换成普通文件）" \
+      || bad "sync 破坏了符号链接：CLAUDE.md 已变成普通文件"
+    assert_eq "链接文本未被改写" "AGENTS.md" "$(readlink "$TL/CLAUDE.md" 2>/dev/null)"
+    assert_contains "命约写进了链接目标 AGENTS.md" "$(cat "$TL/AGENTS.md")" "常载命约"
+    # 链环 fail-closed：CLAUDE.md -> loop-b.md -> CLAUDE.md，必须非零且不改写链接
+    rm -f "$TL/CLAUDE.md"
+    ln -s loop-b.md "$TL/CLAUDE.md"
+    ln -s CLAUDE.md "$TL/loop-b.md"
+    run_cli "$TL" sync
+    [ "$R_RC" -ne 0 ] && ok "链环（a→b→a）→ sync 非零退出（fail-closed）" || bad "链环未被拒绝（会静默退化成普通文件）"
+    [ -L "$TL/CLAUDE.md" ] && ok "链环场景未把链接写成普通文件" || bad "链环场景链接被覆盖成普通文件"
+  else
+    echo "  SKIP 本环境 ln -s 未生成真符号链接（Windows/Git Bash）→ 由 Linux CI 复现"
+  fi
   scn_end
 }
 
