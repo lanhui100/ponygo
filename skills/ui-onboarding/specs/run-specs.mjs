@@ -180,12 +180,53 @@ async function runSpecs() {
 </body>
 </html>`;
 
+  const fixedBackdropHtml = `<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/tokens.css" />
+  <style>
+    body { margin: 0; background: #ffffff; color: #111111; }
+    .backdrop { position: fixed; inset: 0; pointer-events: none; background: #020617; }
+    .fg-wrap { position: relative; z-index: 10; padding: 32px; }
+    .fg-title { color: #ffffff; font-size: 20px; }
+    .fg-badge { display: inline-block; padding: 6px 10px; background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.85); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="app" style="background:#f4f4f2;min-height:100vh;">
+    <div class="backdrop" aria-hidden="true"></div>
+    <div class="fg-wrap">
+      <h1 class="fg-title">Hero on Fixed Backdrop</h1>
+      <span class="fg-badge">LOGO</span>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const noBackdropBadHtml = `<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/tokens.css" />
+  <style>
+    body { margin: 0; background: #ffffff; color: #111111; }
+    .fg-title { color: #ffffff; font-size: 20px; }
+  </style>
+</head>
+<body>
+  <h1 class="fg-title">Invisible White on White</h1>
+</body>
+</html>`;
+
   const { server, baseUrl } = await startLocalServer({
     '/tokens.css': { contentType: 'text/css; charset=utf-8', body: tokensCss },
     '/__ui-kit': { contentType: 'text/html; charset=utf-8', body: showcaseHtml },
     '/bad': { contentType: 'text/html; charset=utf-8', body: violatingHtml },
     '/shadow-abuse': { contentType: 'text/html; charset=utf-8', body: shadowAbuseHtml },
     '/opacity-contrast': { contentType: 'text/html; charset=utf-8', body: opacityContrastHtml },
+    '/fixed-backdrop': { contentType: 'text/html; charset=utf-8', body: fixedBackdropHtml },
+    '/no-backdrop-bad': { contentType: 'text/html; charset=utf-8', body: noBackdropBadHtml },
   });
 
   const tempDirs = [];
@@ -498,6 +539,61 @@ async function runSpecs() {
 
       const rRegress = await runNode(AUDIT_UI, ['--root', dir, '--today', '2026-12-18'], dir);
       assert.equal(rRegress.status, 1, `Expected brownfield net increase => exit 1, got ${rRegress.status}:\n${rRegress.stderr}`);
+    });
+
+    // Spec 8: Sibling fixed backdrop contrast resolution & allowed_radii_px governance
+    await testCase('Spec 8: Sibling fixed backdrop contrast resolution & allowed_radii_px', async () => {
+      // 8a: White text over sibling pointer-events:none fixed dark backdrop => PASS (exit 0)
+      const dOk = makeTempProject('s8ok');
+      tempDirs.push(dOk);
+      writeFile(dOk, 'src/styles/tokens.css', tokensCss);
+      writeFile(dOk, 'src/pages/showcase.html', showcaseHtml);
+      writeFile(
+        dOk,
+        'docs/ui-design.yaml',
+        makeConfig({
+          mode: 'greenfield',
+          targets: [`${baseUrl}/__ui-kit`, `${baseUrl}/fixed-backdrop`],
+        })
+      );
+      const rOk = await runNode(AUDIT_UI, ['--root', dOk, '--today', '2026-12-18'], dOk);
+      assert.equal(rOk.status, 0, `Expected fixed dark backdrop contrast PASS (exit 0), got ${rOk.status}:\n${rOk.stderr}`);
+
+      // 8b: Positive control — white text on light body without backdrop => MUST still FAIL (exit 1)
+      const dBad = makeTempProject('s8bad');
+      tempDirs.push(dBad);
+      writeFile(dBad, 'src/styles/tokens.css', tokensCss);
+      writeFile(dBad, 'src/pages/showcase.html', showcaseHtml);
+      writeFile(
+        dBad,
+        'docs/ui-design.yaml',
+        makeConfig({
+          mode: 'greenfield',
+          targets: [`${baseUrl}/__ui-kit`, `${baseUrl}/no-backdrop-bad`],
+        })
+      );
+      const rBad = await runNode(AUDIT_UI, ['--root', dBad, '--today', '2026-12-18'], dBad);
+      assert.equal(rBad.status, 1, `Expected white-on-white without backdrop to FAIL (exit 1), got ${rBad.status}`);
+      assert.match(rBad.stderr, /contrast/);
+
+      // 8c: allowed_radii_px permits declared 2px while still flagging undeclared 3px
+      const dRad = makeTempProject('s8rad');
+      tempDirs.push(dRad);
+      writeFile(dRad, 'src/styles/tokens.css', tokensCss);
+      writeFile(dRad, 'src/pages/showcase.html', showcaseHtml);
+      writeFile(dRad, 'src/comp.css', '.chip { border-radius: 2px; }\n');
+      writeFile(
+        dRad,
+        'docs/ui-design.yaml',
+        makeConfig({ mode: 'greenfield', targets: [`${baseUrl}/__ui-kit`] }) + 'allowed_radii_px: [2]\n'
+      );
+      const rRadOk = await runNode(CHECK_DECL, ['--root', dRad, '--today', '2026-12-18'], dRad);
+      assert.equal(rRadOk.status, 0, `Expected allowed_radii_px:[2] to pass 2px, got ${rRadOk.status}:\n${rRadOk.stderr}`);
+
+      writeFile(dRad, 'src/comp.css', '.chip { border-radius: 3px; }\n');
+      const rRadFail = await runNode(CHECK_DECL, ['--root', dRad, '--today', '2026-12-18'], dRad);
+      assert.equal(rRadFail.status, 1, `Expected undeclared 3px to fail even with allowed_radii_px:[2], got ${rRadFail.status}`);
+      assert.match(rRadFail.stderr, /magic-radius/);
     });
   } finally {
     server.close();

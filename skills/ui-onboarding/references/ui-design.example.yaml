@@ -43,6 +43,9 @@ hit_target:
   mobile_min_px: 44
   desktop_min_px: 24
 
+# Optional off-4px-grid radii whitelist (0..64, max 8 entries; e.g. [2] for sharp industrial micro-radius)
+# allowed_radii_px: [2]
+
 # Brownfield ratchet baseline path
 baseline_file: .agents/ui-baseline.json
 
