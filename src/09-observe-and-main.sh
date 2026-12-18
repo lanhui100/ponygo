@@ -1372,6 +1372,7 @@ ponygo —— 项目工程化治理元框架命令行（单文件、零依赖）
   ponygo sync                            把 constitution 投影到 AGENTS.md / CLAUDE.md（模板态投影初始引导）
   ponygo retire   --level <N|off>        退级 / 整体退场（停止线执行器）
   ponygo observe  status|init|audit|upgrade|probe  可观测性治理维度（ob0/ob1/ob2 判定；详见 'ponygo observe --help'）
+  ponygo ui       status|init|audit|upgrade|retire  UI/UX 质量治理维度（ui0/ui1/ui2 判定；详见 'ponygo ui --help'）
 
 选项：
   --dry-run   只打印将执行的动作，不落盘（唯一预览手段）
@@ -1388,6 +1389,7 @@ ponygo —— 项目工程化治理元框架命令行（单文件、零依赖）
           预览与试跑只用 `--dry-run`（零落盘）；`--yes` 已彻底移除，传入即为未知选项。
 EOF
   usage_observe
+  usage_ui
 }
 
 # ---------- 入口 ----------
@@ -1399,6 +1401,7 @@ UPGRADE_SUB=""
 # observe 独立变量族：OBSERVE_SUB 承载子命令（与顶层 CMD 分离，防 'observe audit' 被
 # 'audit)' 分支二次覆盖），OBSERVE_LEVEL 只收 ob0|ob1|ob2（不复用 LEVEL 的 S|M 值域）。
 OBSERVE_SUB=""; OBSERVE_LEVEL=""; OBSERVE_JSON=0; OBSERVE_SKILL_DIR=""; OBSERVE_MAPPING_FILE=""; OBSERVE_STRICT=0
+UI_SUB=""; UI_LEVEL=""; UI_MODE=""; UI_UPDATE_BASELINE=0
 # observe init/audit 旗标族（值型：--kind/--service/--dims/--anchor-<dim>/--reason-<dim>/--base）
 OBS_KIND=""; OBS_SERVICE=""; OBS_DIMS=""; OBS_FORCE=0; OBSERVE_BASE=""
 # F10 observe probe 旗标族（endpoint 只进内存，不落盘；token 只从 env 读）
@@ -1433,6 +1436,8 @@ while [ $# -gt 0 ]; do
     --strict) OBSERVE_STRICT=1 ;;
     --json) OBSERVE_JSON=1 ;;
     --force) OBS_FORCE=1 ;;
+    --mode) [ $# -ge 2 ] || die "--mode 需要取值（greenfield|brownfield）"; shift; UI_MODE="$1" ;;
+    --update-baseline) UI_UPDATE_BASELINE=1 ;;
     --skill-dir) [ $# -ge 2 ] || die "--skill-dir 需要目录取值（如 --skill-dir .agents/skills/observability-onboarding）"; shift; OBSERVE_SKILL_DIR="$1" ;;
     --mapping) [ $# -ge 2 ] || die "--mapping 需要文件取值（如 --mapping ./observe-mapping.txt）"; shift; OBSERVE_MAPPING_FILE="$1" ;;
     --base) [ $# -ge 2 ] || die "--base 需要取值（如 --base origin/main）"; shift; OBSERVE_BASE="$1" ;;
@@ -1457,6 +1462,7 @@ while [ $# -gt 0 ]; do
       if [ "${CMD:-}" = "observe" ]; then usage_observe; exit 0; fi
       # D4：'ponygo upgrade --help' 给 upgrade 专用段（含 apply 的写路径边界）
       if [ "${CMD:-}" = "upgrade" ]; then usage_upgrade; exit 0; fi
+      if [ "${CMD:-}" = "ui" ]; then usage_ui; exit 0; fi
       usage; exit 0 ;;
     observe)
       # 不盲取下一词：子命令词交给下面的 'init|audit|status|upgrade' 分支（A1 守卫）认领，
@@ -1466,6 +1472,12 @@ while [ $# -gt 0 ]; do
         die "子命令位置非法：'$CMD' 后不接受 'observe'（见 'ponygo --help'）"
       fi
       CMD=observe
+      ;;
+    ui)
+      if [ -n "${CMD:-}" ]; then
+        die "子命令位置非法：'$CMD' 后不接受 'ui'（见 'ponygo --help'）"
+      fi
+      CMD=ui
       ;;
     probe)
       # F10：probe 只作 observe 的子命令存在——命令面固定六条，不得新增顶层命令词
@@ -1484,6 +1496,11 @@ while [ $# -gt 0 ]; do
           die "observe 后不接受第二个子命令词：$1（见 'ponygo observe --help'）"
         fi
         OBSERVE_SUB="$1"
+      elif [ "${CMD:-}" = "ui" ]; then
+        if [ -n "${UI_SUB:-}" ]; then
+          die "ui 后不接受第二个子命令词：$1（见 'ponygo ui --help'）"
+        fi
+        UI_SUB="$1"
       else
         CMD="$1"
       fi
@@ -1522,6 +1539,13 @@ while [ $# -gt 0 ]; do
         fi
         die "未知 observe 子命令：$1（用 status|init|audit|upgrade，见 'ponygo observe --help'）"
       fi
+      if [ "${CMD:-}" = "ui" ] && [ "${1#-}" = "$1" ]; then
+        if [ -n "${UI_SUB:-}" ]; then
+          die "ui 不接受第二个子命令词：$1（见 'ponygo ui --help'）"
+        fi
+        printf 'ponygo: 未知 ui 子命令：%s（用 status|init|audit|upgrade|retire，见 ponygo ui --help）\n' "$1" >&2
+        exit 2
+      fi
       # D4：upgrade 的**未识别位置参数**（如 'upgrade bogus'）→ 直接打印 upgrade 用法并 exit 1
       # （契约要求：不能只指向 'ponygo --help'，必须把「用法」摆在面前）
       if [ "${CMD:-}" = "upgrade" ] && [ "${1#-}" = "$1" ]; then
@@ -1557,18 +1581,60 @@ if [ "${CMD:-}" = "observe" ] && [ -n "${OBSERVE_LEVEL:-}" ]; then
   esac
 fi
 
+# ui 侧 --level 归一（fail-closed：--level ui3 直接返回 exit 2）
+if [ "${CMD:-}" = "ui" ]; then
+  case "${UI_SUB:-}" in
+    audit)
+      case "${LEVEL:-}" in
+        ui0|ui1|ui2) UI_LEVEL="$LEVEL"; LEVEL="" ;;
+        ui3)
+          printf 'ponygo: --level ui3 不可用于机械判定：ui3 属于高阶审美与体验人工评审，fail-closed 返回 exit 2\n' >&2
+          exit 2 ;;
+        "") : ;;
+        *)
+          printf 'ponygo: ui audit 侧 --level 只收 ui0|ui1|ui2（收到：%s）\n' "${LEVEL}" >&2
+          exit 2 ;;
+      esac
+      ;;
+    retire)
+      case "${LEVEL:-}" in
+        ui0|ui1|ui2|off) UI_LEVEL="$LEVEL"; LEVEL="" ;;
+        "") : ;;
+        *)
+          printf 'ponygo: ui retire 侧 --level 只收 ui0|ui1|ui2|off（收到：%s）\n' "${LEVEL}" >&2
+          exit 2 ;;
+      esac
+      ;;
+    *)
+      if [ -n "${LEVEL:-}" ]; then
+        printf 'ponygo: ui %s 不接受 --level %s（--level 仅适用于 ui audit / ui retire）\n' "${UI_SUB:-}" "${LEVEL}" >&2
+        exit 2
+      fi
+      ;;
+  esac
+fi
+if [ -n "${UI_MODE:-}" ] && ! { [ "${CMD:-}" = "ui" ] && [ "${UI_SUB:-}" = "init" ]; }; then
+  die "--mode 仅适用于 'ponygo ui init'（greenfield|brownfield）"
+fi
+if [ "${UI_UPDATE_BASELINE:-0}" = "1" ] && ! { [ "${CMD:-}" = "ui" ] && [ "${UI_SUB:-}" = "audit" ] && [ "${UI_LEVEL:-}" = "ui2" ]; }; then
+  printf 'ponygo: --update-baseline 仅适用于 ponygo ui audit --level ui2\n' >&2
+  exit 2
+fi
+
 # --repair-skeleton 只属于 init（骨架补缺是 init 的旗标，不是新命令：命令面固定六条）；其余命令拒绝
 if [ "${REPAIR_SKELETON:-0}" = "1" ] && [ "${CMD:-}" != "init" ]; then
   die "--repair-skeleton 仅适用于 'ponygo init'（按 UPGRADE_UNIVERSE 只补缺失骨架文件）"
 fi
 # --run-specs 只属于 audit（执行仓库脚本的 opt-in 入口）；其余命令一律拒绝，避免静默忽略
-if [ "$RUN_SPECS" = "1" ] && [ "${CMD:-}" != "audit" ]; then
-  die "--run-specs 仅适用于 'ponygo audit'（只读命令不执行仓库脚本）"
+if [ "$RUN_SPECS" = "1" ] && [ "${CMD:-}" != "audit" ] \
+   && ! { [ "${CMD:-}" = "ui" ] && [ "${UI_SUB:-}" = "audit" ]; }; then
+  die "--run-specs 仅适用于 'ponygo audit' 或 'ponygo ui audit'（只读命令不执行仓库脚本）"
 fi
 # --check 只属于 upgrade 与 'observe upgrade'（漂移/版本兼容门）；其余命令一律拒绝（对齐 --run-specs 互斥守卫）
 if [ "$UPGRADE_CHECK" = "1" ] && [ "${CMD:-}" != "upgrade" ] \
-   && ! { [ "${CMD:-}" = "observe" ] && [ "${OBSERVE_SUB:-}" = "upgrade" ]; }; then
-  die "--check 仅适用于 'ponygo upgrade'（骨架漂移检查；其余命令无此语义）"
+   && ! { [ "${CMD:-}" = "observe" ] && [ "${OBSERVE_SUB:-}" = "upgrade" ]; } \
+   && ! { [ "${CMD:-}" = "ui" ] && [ "${UI_SUB:-}" = "upgrade" ]; }; then
+  die "--check 仅适用于 'ponygo upgrade' / 'ponygo observe upgrade' / 'ponygo ui upgrade'"
 fi
 # --check 必须读真实文件：与 --dry-run 互斥（--check --dry-run → die）
 if [ "$UPGRADE_CHECK" = "1" ] && [ "$DRY_RUN" = "1" ]; then
@@ -1598,13 +1664,18 @@ fi
 # --json 只属于 'audit' / 'status' 与 'observe status|audit'（固定词表 JSON 供 CI）；其余命令拒绝，避免静默忽略
 if [ "$OBSERVE_JSON" = "1" ] \
    && ! { [ "${CMD:-}" = "observe" ] && { [ "${OBSERVE_SUB:-}" = "status" ] || [ "${OBSERVE_SUB:-}" = "audit" ]; }; } \
+   && ! { [ "${CMD:-}" = "ui" ] && { [ "${UI_SUB:-}" = "status" ] || [ "${UI_SUB:-}" = "audit" ]; }; } \
    && ! { [ "${CMD:-}" = "audit" ] || [ "${CMD:-}" = "status" ]; } \
    && ! { [ "${CMD:-}" = "upgrade" ] && [ "${UPGRADE_SUB:-}" = "adopt" ]; }; then
-  die "--json 仅适用于 'ponygo audit' / 'ponygo status' / 'ponygo observe status|audit' / 'ponygo upgrade adopt'（固定词表输出，供 CI 解析）"
+  die "--json 仅适用于 'ponygo audit' / 'ponygo status' / 'ponygo observe status|audit' / 'ponygo ui status|audit' / 'ponygo upgrade adopt'（固定词表输出，供 CI 解析）"
 fi
 # --skill-dir / --mapping 只属于 observe（其余命令拒绝，避免静默忽略）
-if [ -n "$OBSERVE_SKILL_DIR" ] && [ "${CMD:-}" != "observe" ]; then
-  die "--skill-dir 仅适用于 'ponygo observe'（技能安装目录）"
+if [ -n "$OBSERVE_SKILL_DIR" ] && [ "${CMD:-}" != "observe" ] && [ "${CMD:-}" != "ui" ]; then
+  die "--skill-dir 仅适用于 'ponygo observe' 或 'ponygo ui'（技能安装目录）"
+fi
+if [ -n "$OBSERVE_SKILL_DIR" ] && [ "${CMD:-}" = "ui" ] && [ "${UI_SUB:-}" = "retire" ]; then
+  printf 'ponygo: ui retire 不接受 --skill-dir\n' >&2
+  exit 2
 fi
 if [ -n "$OBSERVE_MAPPING_FILE" ] && [ "${CMD:-}" != "observe" ]; then
   die "--mapping 仅适用于 'ponygo observe'（嵌入映射数据块的覆盖文件）"
@@ -1625,7 +1696,7 @@ if [ "${CMD:-}" != "observe" ]; then
   if [ -n "${OBS_REASON_METRICS:-}${OBS_REASON_TRACING:-}${OBS_REASON_LOGS:-}${OBS_REASON_ISSUES:-}" ]; then
     die "--reason-<dim> 仅适用于 'ponygo observe init'（不适用维的结构性理由）"
   fi
-  if [ "${OBS_FORCE:-0}" = "1" ]; then die "--force 仅适用于 'ponygo observe init'（覆盖已存在声明）"; fi
+  if [ "${OBS_FORCE:-0}" = "1" ] && ! { [ "${CMD:-}" = "ui" ] && [ "${UI_SUB:-}" = "init" ]; }; then die "--force 仅适用于 'ponygo observe init' 或 'ponygo ui init'（覆盖已存在声明）"; fi
 fi
 # F10：probe 专用旗标（endpoint/env/timeout）——其余命令一律拒绝，避免静默忽略
 if [ -n "${OBS_ENDPOINT:-}${OBS_ENV:-}${OBS_TIMEOUT:-}" ] \
@@ -1633,8 +1704,9 @@ if [ -n "${OBS_ENDPOINT:-}${OBS_ENV:-}${OBS_TIMEOUT:-}" ] \
   die "--endpoint / --env / --timeout 仅适用于 'ponygo observe probe'（受控探针）"
 fi
 if [ -n "${OBSERVE_BASE:-}" ] \
-   && ! { [ "${CMD:-}" = "observe" ] && [ "${OBSERVE_SUB:-}" = "audit" ]; }; then
-  die "--base 仅适用于 'ponygo observe audit'（audit-diff 比较基线）"
+   && ! { [ "${CMD:-}" = "observe" ] && [ "${OBSERVE_SUB:-}" = "audit" ]; } \
+   && ! { [ "${CMD:-}" = "ui" ] && [ "${UI_SUB:-}" = "audit" ]; }; then
+  die "--base 仅适用于 'ponygo observe audit' 或 'ponygo ui audit'（增量扫描比较基线）"
 fi
 
 case "${CMD:-}" in
@@ -1658,6 +1730,16 @@ case "${CMD:-}" in
       upgrade) observe_upgrade ;;
       probe) observe_probe ;;
       *) die "未知 observe 子命令：${OBSERVE_SUB:-（缺）}（见 'ponygo observe --help'）" ;;
+    esac
+    ;;
+  ui)
+    case "${UI_SUB:-}" in
+      status) ui_status ;;
+      init) ui_init ;;
+      audit) ui_audit ;;
+      upgrade) ui_upgrade ;;
+      retire) ui_retire ;;
+      *) printf 'ponygo: 未知 ui 子命令：%s（见 ponygo ui --help）\n' "${UI_SUB:-（缺）}" >&2; exit 2 ;;
     esac
     ;;
   "") usage; exit 0 ;;

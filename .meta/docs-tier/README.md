@@ -10,6 +10,7 @@
 | 根 AGENTS.md | 真源 `.meta/constitution/constitution.md`；投影 `AGENTS.md` / `CLAUDE.md` |
 | 文档标准 | `docs/AGENTS.md` |
 | 架构地图 | `docs/architecture.md` |
+| 方法论与第一性原理 | `docs/methodology.md`（治理方法论）；`docs/ui-ux-first-principles.md`（前端 UI/UX 第一性原理总纲） |
 | 决策记录 | 实例决策 `.agents/notes/`；框架冻结演进史 `revisions/`（只读，不作现行权威） |
 | 判据语义来源 | `maturity-ladder.md`（L0–L5 判据语义 + 停止线；`ponygo status` / `ponygo audit` 的判定来源） |
 | 权威细目库 | `audit/`（四问记分卡 + 分层细目库 + 自适应深度选择器 + `hygiene-design.md` 卫生体检指引；判据细目的权威真源） |

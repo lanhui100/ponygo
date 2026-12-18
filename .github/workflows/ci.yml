@@ -189,6 +189,7 @@ jobs:
       - run: bash scripts/build-ponygo.sh --check
       - run: bash scripts/build-ponygo.spec.sh
       - run: bash tests/acceptance/observe-b027/run-all.sh
+      - run: bash tests/acceptance/ui-dimension/run-all.sh
       - run: |
           git config core.hooksPath .githooks
           bash ponygo audit --run-specs

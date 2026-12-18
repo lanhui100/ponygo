@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" class="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>UI Reference Showcase (Zero-Dependency Template)</title>
+    <link rel="stylesheet" href="./tokens.css" />
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: var(--text-base);
+        line-height: var(--leading-normal);
+        background: var(--surface-canvas);
+        color: var(--text-primary);
+      }
+
+      .page {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: var(--space-6) var(--space-4);
+        display: grid;
+        gap: var(--space-6);
+      }
+
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-4);
+        padding: var(--space-3) var(--space-4);
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border-subtle);
+      }
+
+      .section {
+        display: grid;
+        gap: var(--space-3);
+      }
+
+      .muted {
+        color: var(--text-secondary);
+      }
+
+      .tabular {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: var(--space-3);
+      }
+
+      .swatch {
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        padding: var(--space-3);
+        background: var(--surface-card);
+      }
+
+      .swatch-bar {
+        height: 40px;
+        border-radius: var(--radius-sm);
+        margin-bottom: var(--space-2);
+        border: 1px solid var(--border-subtle);
+      }
+
+      .swatch-canvas {
+        background: var(--surface-canvas);
+      }
+
+      .swatch-structure {
+        background: var(--border-subtle);
+      }
+
+      .swatch-accent {
+        background: var(--accent-primary);
+      }
+
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+        align-items: center;
+      }
+
+      .btn {
+        font: inherit;
+        font-weight: 600;
+        padding: var(--space-2) var(--space-4);
+        border-radius: var(--btn-radius);
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition:
+          transform var(--motion-duration-fast) var(--motion-ease-out),
+          opacity var(--motion-duration-fast) var(--motion-ease-out);
+      }
+
+      .btn-primary {
+        background: var(--btn-bg);
+        color: var(--btn-fg);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--btn-bg-hover);
+      }
+
+      .btn-primary:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+
+      .btn-secondary {
+        background: var(--surface-card);
+        color: var(--text-primary);
+        border-color: var(--border-control);
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background: var(--surface-hover);
+      }
+
+      .btn-secondary:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+
+      .btn:focus-visible,
+      .input-field:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .card {
+        background: var(--surface-card);
+        border: 1px solid var(--border-subtle);
+        box-shadow: var(--shadow-card);
+      }
+
+      .card-inner {
+        background: var(--surface-elevated);
+        border: 1px solid var(--border-subtle);
+        padding: var(--space-4);
+      }
+
+      .form-group {
+        display: grid;
+        gap: var(--space-2);
+        max-width: 420px;
+      }
+
+      .input-field {
+        width: 100%;
+        min-height: var(--hit-min);
+        padding: var(--space-2) var(--space-3);
+        font: inherit;
+        color: var(--text-primary);
+        background: var(--surface-card);
+        border: 1px solid var(--border-control);
+        border-radius: var(--input-radius);
+      }
+
+      .input-field::placeholder {
+        color: var(--text-secondary);
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="header ui-glass">
+        <div>
+          <h1 style="margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight);">
+            UI Reference Showcase
+          </h1>
+          <p class="muted" style="margin: var(--space-2) 0 0;">
+            Zero-dependency golden specimen template referencing <code>tokens.css</code>.
+          </p>
+        </div>
+        <button
+          id="theme-toggle"
+          type="button"
+          class="btn btn-secondary ui-hit-target"
+          aria-pressed="false"
+        >
+          Switch Theme
+        </button>
+      </header>
+
+      <section class="section" aria-labelledby="palette-heading">
+        <h2 id="palette-heading" style="margin: 0; font-size: var(--text-lg);">
+          90-8-2 Optical Palette
+        </h2>
+        <div class="swatches">
+          <div class="swatch">
+            <div class="swatch-bar swatch-canvas"></div>
+            <strong>90% Neutral Canvas</strong>
+            <div class="muted">Surface &amp; breathing room</div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-bar swatch-structure"></div>
+            <strong>8% Structural</strong>
+            <div class="muted">Subtle boundaries &amp; secondary</div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-bar swatch-accent"></div>
+            <strong>2% Primary Accent</strong>
+            <div class="muted">Single focal CTA &amp; signals</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" data-ui-specimen="typography" aria-labelledby="type-heading">
+        <h2 id="type-heading" style="margin: 0; font-size: var(--text-xl); line-height: var(--leading-tight);">
+          Typography Scale &amp; Tabular Metrics
+        </h2>
+        <p style="margin: 0; max-width: 60ch;">
+          Body copy uses relaxed line height and controlled measure for effortless scanning.
+        </p>
+        <p class="muted tabular" style="margin: 0;">
+          Metrics: 1,248.50 ms · 99.98% uptime · 44×44px minimum touch target
+        </p>
+      </section>
+
+      <section class="section" aria-labelledby="btn-heading">
+        <h2 id="btn-heading" style="margin: 0; font-size: var(--text-lg);">
+          Five-State Interactive Buttons
+        </h2>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary ui-hit-target" data-ui-specimen="button">
+            Primary Action
+          </button>
+          <button type="button" class="btn btn-secondary ui-hit-target">
+            Secondary Action
+          </button>
+          <button type="button" class="btn btn-primary ui-hit-target" disabled>
+            Disabled State
+          </button>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="card-heading">
+        <h2 id="card-heading" style="margin: 0; font-size: var(--text-lg);">
+          Concentric Radius Card
+        </h2>
+        <article class="card ui-concentric" data-ui-specimen="card">
+          <div class="card-inner ui-concentric-inner">
+            <strong>Inner Surface (r_inner = r_outer - pad: 24px - 16px = 8px)</strong>
+            <p class="muted" style="margin: var(--space-2) 0 0;">
+              Uses layered elevation in light mode and optical top-edge highlight in dark mode.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <section class="section" aria-labelledby="form-heading">
+        <h2 id="form-heading" style="margin: 0; font-size: var(--text-lg);">
+          Ergonomic Form Hit-Target
+        </h2>
+        <div class="form-group">
+          <label for="specimen-email">Work Email</label>
+          <input
+            id="specimen-email"
+            type="email"
+            class="input-field"
+            data-ui-specimen="input"
+            placeholder="name@example.com"
+          />
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        var btn = document.getElementById("theme-toggle");
+        if (!btn) return;
+        btn.addEventListener("click", function () {
+          var root = document.documentElement;
+          var isDark = root.getAttribute("data-theme") === "dark";
+          var next = isDark ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          root.classList.toggle("dark", next === "dark");
+          root.classList.toggle("light", next === "light");
+          btn.setAttribute("aria-pressed", String(next === "dark"));
+        });
+      })();
+    </script>
+  </body>
+</html>

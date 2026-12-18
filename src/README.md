@@ -17,4 +17,5 @@
 | `06-cmd-init-and-json.sh` | `cmd_init()` 与 `--json` 机读面序列化辅助 |
 | `07-skills-and-audit.sh` | 技能三层归属求值与 `cmd_audit()` |
 | `08-status-upgrade-retire.sh` | 骨架漂移、seed 溯源、`cmd_status()`、`cmd_upgrade*()`、`cmd_retire()` |
+| `08-ui-dimension.sh` | `ui` 治理维度子命令（`status`/`init`/`audit`/`upgrade`/`retire`）、技能路径发现、受控投影与 `2>3>1>0` 退出码聚合 |
 | `09-observe-and-main.sh` | `observe` 治理维度子命令、帮助文案与 CLI 主入口 |
