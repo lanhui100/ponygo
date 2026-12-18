@@ -96,7 +96,8 @@ T=$(new_case)
 run_in "$T" --help
 assert_zero "CMD --help exit 0" "$R_RC"
 CMDS=$(printf '%s\n' "$R_OUT" | sed -n 's/^  ponygo \([a-z][a-z-]*\).*/\1/p' | LC_ALL=C sort -u)
-EXPECTED=$(printf '%s\n' audit init observe retire status sync upgrade)
+# ADR 2026-12-18-ui-dimension.md 新增顶层外置治理维度命令词 ui
+EXPECTED=$(printf '%s\n' audit init observe retire status sync ui upgrade)
 assert_eq "CMD 顶层命令词集合与基线实态一致（未新增/未删除）" "$EXPECTED" "$CMDS"
 assert_not_contains "CMD NOGO：usage 不得出现 repair 命令词" "$CMDS" "repair"
 assert_not_matches "CMD NOGO：usage 不得列出 ponygo repair 行" "$R_OUT" '^  ponygo repair'

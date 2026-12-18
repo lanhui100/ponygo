@@ -267,7 +267,8 @@ assert_missing "T-U8-14 --repair-skeleton 不写 seed（补缺失≠改 provenan
 # ============================================================
 run_cli "$ROOT" --help
 CMDS=$(printf '%s\n' "$R_OUT" | sed -n 's/^  ponygo \([a-z][a-z-]*\).*/\1/p' | LC_ALL=C sort -u | tr '\n' ' ')
-assert_eq "T-INV-1 顶层命令词集合恰为 7 词（未新增/未删除）" "audit init observe retire status sync upgrade " "$CMDS"
+# ADR 2026-12-18-ui-dimension.md 新增顶层外置治理维度命令词 ui（7 → 8 词）
+assert_eq "T-INV-1 顶层命令词集合恰为 8 词（含 ui 维度）" "audit init observe retire status sync ui upgrade " "$CMDS"
 assert_not_contains "T-INV-2 usage 不得出现顶层 adopt 行" "$R_OUT" "  ponygo adopt"
 # A1–A9 与其它宇宙文件必须与内嵌模板逐字节一致（= `upgrade --check` 零漂移）。
 # 为什么不用 `git status`：那只反映未提交改动，改完就提交的篡改会假绿（审核 ADVISORY）。
