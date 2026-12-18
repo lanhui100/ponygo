@@ -347,14 +347,68 @@ async function runPageAudit(page, params) {
       return true;
     }
 
-    // Collect ancestor chain [root -> ... -> el] with background & opacity for accurate alpha compositing
+    function getEffectiveZIndex(node) {
+      let cur = node;
+      while (cur && cur !== document.documentElement) {
+        const st = getComputedStyle(cur);
+        if (st.zIndex && st.zIndex !== 'auto') {
+          const z = parseInt(st.zIndex, 10);
+          if (Number.isFinite(z)) return z;
+        }
+        cur = getParentAcrossShadow(cur);
+      }
+      return 0;
+    }
+
+    // Pre-collect painted positioned backdrop layers (including pointer-events:none / aria-hidden)
+    // so sibling fixed/absolute dark/colored backdrops behind transparent wrappers resolve accurately.
+    const backdropLayers = [];
+    for (const node of auditableElements) {
+      if (node === document.documentElement || node === document.body) continue;
+      const st = getComputedStyle(node);
+      if (st.position !== 'fixed' && st.position !== 'absolute') continue;
+      const bg = normalizeColor(st.backgroundColor);
+      if (bg.a <= 0) continue;
+      const rect = node.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      let cumOp = 1;
+      let hidden = false;
+      let anc = node;
+      while (anc) {
+        const ast = anc === node ? st : getComputedStyle(anc);
+        if (ast.display === 'none' || ast.visibility === 'hidden' || ast.visibility === 'collapse') {
+          hidden = true;
+          break;
+        }
+        const op = parseFloat(ast.opacity);
+        if (Number.isFinite(op)) cumOp *= Math.max(0, Math.min(1, op));
+        if (cumOp <= 0) {
+          hidden = true;
+          break;
+        }
+        anc = getParentAcrossShadow(anc);
+      }
+      if (hidden) continue;
+      backdropLayers.push({
+        el: node,
+        rect,
+        bg: { r: bg.r, g: bg.g, b: bg.b, a: bg.a * cumOp },
+        zIndex: getEffectiveZIndex(node),
+      });
+    }
+
+    // Collect ancestor chain [root -> ... -> el] with background & opacity for accurate alpha compositing,
+    // plus any behind-element positioned backdrop layers covering the element's center.
     function getEffectiveColors(el, style) {
       const chain = [];
+      const ancestorSet = new Set();
       let cur = el;
       while (cur) {
+        ancestorSet.add(cur);
         const st = cur === el ? style : getComputedStyle(cur);
         const op = parseFloat(st.opacity);
         chain.push({
+          node: cur,
           bg: normalizeColor(st.backgroundColor),
           opacity: Number.isFinite(op) ? Math.max(0, Math.min(1, op)) : 1,
         });
@@ -367,8 +421,45 @@ async function runPageAudit(page, params) {
           ? { r: 14, g: 16, b: 23, a: 1 }
           : { r: 255, g: 255, b: 255, a: 1 };
 
+      // Map each behind-element positioned backdrop to its Lowest Common Ancestor index in chain
+      // so app-shell opaque ancestors above the backdrop paint BEFORE the backdrop, while cards
+      // below the LCA paint AFTER the backdrop (matching true CSS paint order).
+      const backdropsByLcaIdx = new Map();
+      if (backdropLayers.length > 0) {
+        const elRect = el.getBoundingClientRect();
+        const cx = elRect.left + elRect.width / 2;
+        const cy = elRect.top + elRect.height / 2;
+        const elZ = getEffectiveZIndex(el);
+        const chainIndex = new Map();
+        for (let idx = 0; idx < chain.length; idx++) {
+          chainIndex.set(chain[idx].node, idx);
+        }
+        for (let i = 0; i < backdropLayers.length; i++) {
+          const b = backdropLayers[i];
+          if (cx < b.rect.left || cx > b.rect.right || cy < b.rect.top || cy > b.rect.bottom) continue;
+          if (ancestorSet.has(b.el) || el.contains(b.el)) continue;
+          const isBehind =
+            b.zIndex < elZ ||
+            (b.zIndex === elZ && Boolean(b.el.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+          if (!isBehind) continue;
+          // Find LCA index in chain by walking up from b.el
+          let lcaIdx = 0;
+          let walk = getParentAcrossShadow(b.el);
+          while (walk) {
+            if (chainIndex.has(walk)) {
+              lcaIdx = chainIndex.get(walk);
+              break;
+            }
+            walk = getParentAcrossShadow(walk);
+          }
+          if (!backdropsByLcaIdx.has(lcaIdx)) backdropsByLcaIdx.set(lcaIdx, []);
+          backdropsByLcaIdx.get(lcaIdx).push({ b, idx: i });
+        }
+      }
+
       let cumulativeOpacity = 1;
-      for (const layer of chain) {
+      for (let idx = 0; idx < chain.length; idx++) {
+        const layer = chain[idx];
         cumulativeOpacity *= layer.opacity;
         if (layer.bg.a > 0) {
           const effectiveLayer = {
@@ -378,6 +469,13 @@ async function runPageAudit(page, params) {
             a: layer.bg.a * cumulativeOpacity,
           };
           compBg = sourceOver(effectiveLayer, compBg);
+        }
+        const attached = backdropsByLcaIdx.get(idx);
+        if (attached) {
+          attached.sort((a, b) => a.b.zIndex - b.b.zIndex || a.idx - b.idx);
+          for (const item of attached) {
+            compBg = sourceOver(item.b.bg, compBg);
+          }
         }
       }
 

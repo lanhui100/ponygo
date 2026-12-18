@@ -405,6 +405,20 @@ assert_eq "ui upgrade 修复独立 CLAUDE.md 漂移（exit 0）" "0" "$rc"
 out=$(cd "$D" && bash "$CLI" ui upgrade --check 2>&1); rc=$?
 assert_eq "修复后 ui upgrade --check 恢复 exit 0" "0" "$rc"
 
+# allowed_radii_px 允许项目声明合法微圆角（如 2px），同时仍拦截未声明圆角与超限滥用
+D=$(new_sandbox)
+(cd "$D" && bash "$CLI" ui init --mode greenfield >/dev/null 2>&1)
+printf 'allowed_radii_px: [2]\n' >> "$D/docs/ui-design.yaml"
+printf '.chip { border-radius: 2px; }\n' > "$D/src/styles/chip.css"
+out=$(cd "$D" && bash "$CLI" ui audit --level ui1 2>&1); rc=$?
+assert_eq "allowed_radii_px:[2] 放行合法 2px 微圆角（exit 0）" "0" "$rc"
+printf '.chip { border-radius: 3px; }\n' > "$D/src/styles/chip.css"
+out=$(cd "$D" && bash "$CLI" ui audit --level ui1 2>&1); rc=$?
+assert_eq "allowed_radii_px:[2] 仍拦截未声明的 3px 魔法圆角（exit 1）" "1" "$rc"
+sed -i 's/allowed_radii_px: \[2\]/allowed_radii_px: [1, 2, 3, 5, 6, 7, 9, 10, 11]/' "$D/docs/ui-design.yaml"
+out=$(cd "$D" && bash "$CLI" ui audit --level ui1 2>&1); rc=$?
+assert_eq "allowed_radii_px 超过 8 项防滥用上限返回 exit 2" "2" "$rc"
+
 echo ""
 printf '##SUMMARY ui-dimension pass=%s fail=%s\n' "$PASS" "$FAIL"
 if [ "$FAIL" -ne 0 ]; then

@@ -307,7 +307,8 @@ function collectFiles(rootDir, baseRev, exts, tokensAbs, configErrors) {
   return files;
 }
 
-function scanSourceFiles(files, stylingList, violations) {
+function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = []) {
+  const allowedRadiiSet = new Set(Array.isArray(allowedRadiiPx) ? allowedRadiiPx : []);
   const lowerStack = stylingList.map((s) => s.toLowerCase());
   const hasTailwind = lowerStack.some((s) => s.includes('tailwind'));
   const hasCssInJs = lowerStack.some((s) => s.includes('styled') || s.includes('emotion'));
@@ -403,7 +404,7 @@ function scanSourceFiles(files, stylingList, violations) {
         const radMatch = MAGIC_RADIUS_CSS_RE.exec(line);
         if (radMatch) {
           const px = Number(radMatch[1]);
-          if (px > 0 && px !== 9999 && px % 4 !== 0) {
+          if (px > 0 && px !== 9999 && px % 4 !== 0 && !allowedRadiiSet.has(px)) {
             violations.push({
               rule: 'magic-radius',
               file: rel,
@@ -416,7 +417,7 @@ function scanSourceFiles(files, stylingList, violations) {
           const twRad = TW_MAGIC_RADIUS_RE.exec(line);
           if (twRad) {
             const px = Number(twRad[1]);
-            if (px > 0 && px !== 9999 && px % 4 !== 0) {
+            if (px > 0 && px !== 9999 && px % 4 !== 0 && !allowedRadiiSet.has(px)) {
               violations.push({
                 rule: 'magic-radius',
                 file: rel,
@@ -500,7 +501,7 @@ function main() {
 
     const exts = getScanExtensions(cfg.stack.styling);
     const files = collectFiles(opts.root, opts.base, exts, tokensAbs, configErrors);
-    scanSourceFiles(files, cfg.stack.styling, violations);
+    scanSourceFiles(files, cfg.stack.styling, violations, cfg.allowed_radii_px);
   }
 
   const codes = [];

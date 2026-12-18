@@ -554,6 +554,21 @@ export function validateSchemaAndCommon(cfg, rootDir, contract) {
     }
   }
 
+  if (cfg.allowed_radii_px !== undefined && cfg.allowed_radii_px !== null) {
+    if (!Array.isArray(cfg.allowed_radii_px)) {
+      configErrors.push('allowed_radii_px must be an array of non-negative numbers (0..64, max 8 entries).');
+    } else if (cfg.allowed_radii_px.length > 8) {
+      configErrors.push(`allowed_radii_px has ${cfg.allowed_radii_px.length} entries (max 8 allowed to preserve grid discipline).`);
+    } else {
+      for (let i = 0; i < cfg.allowed_radii_px.length; i++) {
+        const v = cfg.allowed_radii_px[i];
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 64) {
+          configErrors.push(`allowed_radii_px[${i}] must be a finite number between 0 and 64 (got ${JSON.stringify(v)}).`);
+        }
+      }
+    }
+  }
+
   // Exemptions structural & anti-abuse checks (exit 2)
   const exRules = contract?.exemptions || {};
   const maxCount = typeof exRules.max_count === 'number' ? exRules.max_count : 20;
