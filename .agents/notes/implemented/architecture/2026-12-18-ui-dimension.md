@@ -1,6 +1,6 @@
 # Agent Note: 新增 ui 治理维度（ui0/ui1/ui2 机械门禁、reference_page 标杆页与 ui3 advisory）
 
-Status: proposed
+Status: implemented
 
 ## Context
 
@@ -13,7 +13,7 @@ Status: proposed
 
 按 `revisions/README.md` 冻结边界，框架级新决策统一归口 `.agents/notes/`，并在 `.agents/notes/classes.local` 注册 `ui` 类别。顶层设计哲学载体为 [docs/ui-ux-first-principles.md](../../../../docs/ui-ux-first-principles.md)。
 
-## Proposal
+## Decision
 
 ### 1. 外置维度分层（判定权不下沉）
 
@@ -55,6 +55,6 @@ Status: proposed
 
 ## Consequences
 
-- 待 Phase 1–4 全部落地并验收通过后，本提案将按规范迁移至 `.agents/notes/implemented/architecture/2026-12-18-ui-dimension.md`（并更新 `Status: implemented` 与 `## Decision`）；
+- Phase 1–4 已全部落地，完成 Greenfield 与 Brownfield 棘轮双项目端到端验证及全部 CI 治理门禁校验，本决策正式归档为 `implemented`；
 - `ui2` 运行依赖目标环境具备 Node.js 与 Playwright；缺失时按 fail-closed 契约返回 `exit 2`，绝不静默跳过；
 - Brownfield 存量项目通过 `--update-baseline` 固化 `.agents/ui-baseline.json` 棘轮基线与 `--base <rev>` 增量扫描实现首日零阻塞接入与单调收敛。

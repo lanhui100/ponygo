@@ -1,6 +1,6 @@
 # 前端 UI/UX 第一性原理方法论总纲
 
-**文档定位**：本总纲系统总结从人类视觉感知、光学物理、人机工学到工程治理的六层 UI/UX 第一性原理，回答“为什么顶级界面（如 Apple HIG 体系）让人觉得高级、顺手、克制，而平庸设计显得廉价、嘈杂、反直觉”。本文档作为 PonyGo `ui` 维度的顶层设计哲学与评审依据，与架构决策记录 [2026-12-18-ui-dimension.md](../.agents/notes/proposed/architecture/2026-12-18-ui-dimension.md) 及外置技能操作指南 [skills/ui-onboarding/SKILL.md](../skills/ui-onboarding/SKILL.md) 配套使用。
+**文档定位**：本总纲系统总结从人类视觉感知、光学物理、人机工学到工程治理的六层 UI/UX 第一性原理，回答“为什么顶级界面（如 Apple HIG 体系）让人觉得高级、顺手、克制，而平庸设计显得廉价、嘈杂、反直觉”。本文档作为 PonyGo `ui` 维度的顶层设计哲学与评审依据，与架构决策记录 [2026-12-18-ui-dimension.md](../.agents/notes/implemented/architecture/2026-12-18-ui-dimension.md) 及外置技能操作指南 [skills/ui-onboarding/SKILL.md](../skills/ui-onboarding/SKILL.md) 配套使用。
 
 ## 0. 六层金句总览（快速心智地图）
 
