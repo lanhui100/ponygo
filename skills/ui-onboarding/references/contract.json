@@ -1,0 +1,57 @@
+{
+  "contract_version": "1.0.0",
+  "dimension": "ui",
+  "schema_version": 2,
+  "levels": {
+    "ui0": {
+      "carrier": "ponygo-cli",
+      "mechanical": true
+    },
+    "ui1": {
+      "carrier": "skill-script",
+      "script_key": "check_declaration",
+      "mechanical": true
+    },
+    "ui2": {
+      "carrier": "skill-script",
+      "script_key": "audit_ui",
+      "mechanical": true
+    },
+    "ui3": {
+      "carrier": "human-review",
+      "mechanical": false,
+      "cli_behavior": "fail-closed-exit-2"
+    }
+  },
+  "scripts": {
+    "check_declaration": "scripts/check-declaration.mjs",
+    "audit_ui": "scripts/audit-ui.mjs",
+    "run_specs": "specs/run-specs.mjs"
+  },
+  "references": {
+    "tokens": "references/tokens.css",
+    "example_config": "references/ui-design.example.yaml",
+    "showcase": "references/showcase.example.html"
+  },
+  "projection": {
+    "begin_marker": "<!-- BEGIN ui-constitution -->",
+    "end_marker": "<!-- END ui-constitution -->"
+  },
+  "route_matching": {
+    "mode": "normalized_pathname_or_exact",
+    "strip_trailing_slash_except_root": true
+  },
+  "exemptions": {
+    "max_count": 20,
+    "max_ttl_days": 180,
+    "forbidden_selectors": ["*", "html", "body", "div"],
+    "max_dom_coverage_ratio": 0.2
+  },
+  "exit_codes": {
+    "0": "pass",
+    "1": "violation",
+    "2": "tool_or_config_error",
+    "3": "evidence_insufficient",
+    "priority": [2, 3, 1, 0]
+  }
+}

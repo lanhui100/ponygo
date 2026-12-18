@@ -1,0 +1,56 @@
+# PonyGo UI Dimension Declaration Contract (Schema v2)
+schema_version: 2
+
+# Governance mode: greenfield | brownfield
+mode: greenfield
+
+# Frontend styling stack (supports multiple co-existing styling systems)
+stack:
+  styling:
+    - tailwind
+    - css-modules
+    - vanilla-css
+
+# Dark mode activation strategy: media | class | data-theme
+dark_mode:
+  strategy: data-theme
+
+# Relative path to the project's Design Tokens CSS file
+tokens_file: src/styles/tokens.css
+
+# Golden reference / showcase page (constrains existence & minimal coverage only, never visual style)
+# Note: reference_page.route is matched against targets via normalized URL pathname (trailing '/' stripped except root '/') or exact URL match.
+reference_page:
+  file: src/pages/UiShowcase.vue
+  route: /__ui-kit
+
+# Rendered URLs or routes audited by ui2 (must include a target matching reference_page.route)
+targets:
+  - http://127.0.0.1:4173/__ui-kit
+  - http://127.0.0.1:4173/
+
+# Audit matrix viewports (at least one desktop and one mobile viewport)
+viewports:
+  desktop:
+    width: 1440
+    height: 900
+  mobile:
+    width: 390
+    height: 844
+
+# Ergonomic hit-target minimums (aligned with Fitts's Law & WCAG 2.5.8)
+hit_target:
+  mobile_min_px: 44
+  desktop_min_px: 24
+
+# Brownfield ratchet baseline path
+baseline_file: .agents/ui-baseline.json
+
+# Exemptions (max 20; no wildcards *, html, body, div; valid ADR with Alternatives considered; TTL <= 180 days)
+exemptions: []
+# Example exemption entry:
+# exemptions:
+#   - rule: contrast
+#     selector: ".legacy-chart-legend"
+#     adr: ".agents/notes/implemented/ui/2026-12-18-chart-contrast-exemption.md"
+#     expires_at: "2027-03-01"

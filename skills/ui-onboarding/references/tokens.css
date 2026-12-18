@@ -1,0 +1,283 @@
+/* ============================================================
+ * PonyGo UI Design Tokens — Three-Layer Reference Template
+ * Layers: Primitive -> Semantic -> Component
+ * Progressive Enhancement: sRGB fallback + @supports (color: oklch(0 0 0))
+ * Dark Strategies: @media (prefers-color-scheme: dark), .dark, [data-theme="dark"]
+ * Note: For class-only projects without .light on <html>, keep only the .dark block
+ *       or set .light on <html> when in light mode.
+ * ============================================================ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---------- 1. Primitive Layer (4px/8px Grid & sRGB Baseline) ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+  --radius-pill: 9999px;
+
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+
+  --leading-tight: 1.2;
+  --leading-normal: 1.55;
+
+  /* sRGB baseline primitives (guaranteed fallback) */
+  --raw-neutral-0: #ffffff;
+  --raw-neutral-50: #f7f8fa;
+  --raw-neutral-100: #eef0f4;
+  --raw-neutral-200: #dce0e8;
+  --raw-neutral-300: #cbd5e1;
+  --raw-neutral-500: #64748b;
+  --raw-neutral-600: #4c566a;
+  --raw-neutral-800: #1f2430;
+  --raw-neutral-900: #141720;
+  --raw-neutral-950: #0e1017;
+  --raw-neutral-975: #0b1120;
+
+  --raw-accent-600: #1d4ed8;
+  --raw-accent-700: #1e40af;
+  --raw-accent-400: #60a5fa;
+  --raw-accent-300: #93c5fd;
+
+  --raw-glass-light: rgba(255, 255, 255, 0.78);
+  --raw-glass-dark: rgba(20, 23, 32, 0.78);
+  --raw-border-dark-subtle: rgba(255, 255, 255, 0.14);
+  --raw-border-dark-control: rgba(255, 255, 255, 0.42);
+  --raw-highlight-light: rgba(255, 255, 255, 0.65);
+  --raw-highlight-dark: rgba(255, 255, 255, 0.09);
+
+  /* ---------- 2. Semantic Layer (Light Default — 90-8-2 Ratio) ---------- */
+  --surface-canvas: var(--raw-neutral-50);
+  --surface-card: var(--raw-neutral-0);
+  --surface-elevated: var(--raw-neutral-0);
+  --surface-hover: var(--raw-neutral-100);
+  --surface-glass: var(--raw-glass-light);
+  --surface-glass-solid: var(--raw-neutral-0);
+
+  --text-primary: var(--raw-neutral-900);
+  --text-secondary: var(--raw-neutral-600);
+  --text-on-accent: var(--raw-neutral-0);
+
+  --border-subtle: var(--raw-neutral-200);
+  --border-control: var(--raw-neutral-500);
+  --border-highlight: var(--raw-highlight-light);
+
+  --accent-primary: var(--raw-accent-600);
+  --accent-primary-hover: var(--raw-accent-700);
+  --focus-ring: var(--raw-accent-600);
+
+  --shadow-card:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 8px 24px rgba(15, 23, 42, 0.08);
+
+  /* ---------- 3. Component Layer ---------- */
+  --hit-min: 44px;
+  --hit-min-desktop: 24px;
+  --btn-radius: var(--radius-md);
+  --btn-bg: var(--accent-primary);
+  --btn-bg-hover: var(--accent-primary-hover);
+  --btn-fg: var(--text-on-accent);
+  --card-radius: var(--radius-lg);
+  --card-pad: var(--space-4);
+  --input-radius: var(--radius-sm);
+  --motion-duration-fast: 160ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Progressive enhancement: perceptually uniform in-gamut OKLCH palette */
+@supports (color: oklch(0 0 0)) {
+  :root {
+    --raw-neutral-0: oklch(1 0 0);
+    --raw-neutral-50: oklch(0.975 0.004 255);
+    --raw-neutral-100: oklch(0.945 0.006 255);
+    --raw-neutral-200: oklch(0.89 0.01 255);
+    --raw-neutral-300: oklch(0.86 0.014 255);
+    --raw-neutral-500: oklch(0.55 0.024 255);
+    --raw-neutral-600: oklch(0.45 0.02 255);
+    --raw-neutral-800: oklch(0.24 0.014 255);
+    --raw-neutral-900: oklch(0.18 0.012 255);
+    --raw-neutral-950: oklch(0.14 0.01 255);
+    --raw-neutral-975: oklch(0.12 0.014 255);
+
+    --raw-accent-600: oklch(0.49 0.17 260);
+    --raw-accent-700: oklch(0.42 0.14 260);
+    --raw-accent-400: oklch(0.74 0.12 255);
+    --raw-accent-300: oklch(0.82 0.08 255);
+
+    --raw-glass-light: oklch(1 0 0 / 0.78);
+    --raw-glass-dark: oklch(0.18 0.012 255 / 0.78);
+  }
+}
+
+/* Explicit Light Reset (supports nested light sections inside dark roots & OS dark override) */
+[data-theme="light"],
+.light {
+  color-scheme: light;
+
+  --surface-canvas: var(--raw-neutral-50);
+  --surface-card: var(--raw-neutral-0);
+  --surface-elevated: var(--raw-neutral-0);
+  --surface-hover: var(--raw-neutral-100);
+  --surface-glass: var(--raw-glass-light);
+  --surface-glass-solid: var(--raw-neutral-0);
+
+  --text-primary: var(--raw-neutral-900);
+  --text-secondary: var(--raw-neutral-600);
+  --text-on-accent: var(--raw-neutral-0);
+
+  --border-subtle: var(--raw-neutral-200);
+  --border-control: var(--raw-neutral-500);
+  --border-highlight: var(--raw-highlight-light);
+
+  --accent-primary: var(--raw-accent-600);
+  --accent-primary-hover: var(--raw-accent-700);
+  --focus-ring: var(--raw-accent-600);
+
+  --shadow-card:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 8px 24px rgba(15, 23, 42, 0.08);
+
+  --btn-bg: var(--accent-primary);
+  --btn-bg-hover: var(--accent-primary-hover);
+  --btn-fg: var(--text-on-accent);
+}
+
+/* Dark Mode Strategy 1: prefers-color-scheme media query */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(.light) {
+    color-scheme: dark;
+
+    --surface-canvas: var(--raw-neutral-950);
+    --surface-card: var(--raw-neutral-900);
+    --surface-elevated: var(--raw-neutral-800);
+    --surface-hover: var(--raw-neutral-800);
+    --surface-glass: var(--raw-glass-dark);
+    --surface-glass-solid: var(--raw-neutral-900);
+
+    --text-primary: var(--raw-neutral-100);
+    --text-secondary: var(--raw-neutral-300);
+    --text-on-accent: var(--raw-neutral-975);
+
+    --border-subtle: var(--raw-border-dark-subtle);
+    --border-control: var(--raw-border-dark-control);
+    --border-highlight: var(--raw-highlight-dark);
+
+    --accent-primary: var(--raw-accent-400);
+    --accent-primary-hover: var(--raw-accent-300);
+    --focus-ring: var(--raw-accent-300);
+
+    --shadow-card:
+      0 1px 0 var(--border-highlight) inset,
+      0 10px 28px rgba(0, 0, 0, 0.42);
+
+    --btn-bg: var(--accent-primary);
+    --btn-bg-hover: var(--accent-primary-hover);
+    --btn-fg: var(--text-on-accent);
+  }
+}
+
+/* Dark Mode Strategies 2 & 3: .dark class hook and [data-theme="dark"] attribute hook */
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface-canvas: var(--raw-neutral-950);
+  --surface-card: var(--raw-neutral-900);
+  --surface-elevated: var(--raw-neutral-800);
+  --surface-hover: var(--raw-neutral-800);
+  --surface-glass: var(--raw-glass-dark);
+  --surface-glass-solid: var(--raw-neutral-900);
+
+  --text-primary: var(--raw-neutral-100);
+  --text-secondary: var(--raw-neutral-300);
+  --text-on-accent: var(--raw-neutral-975);
+
+  --border-subtle: var(--raw-border-dark-subtle);
+  --border-control: var(--raw-border-dark-control);
+  --border-highlight: var(--raw-highlight-dark);
+
+  --accent-primary: var(--raw-accent-400);
+  --accent-primary-hover: var(--raw-accent-300);
+  --focus-ring: var(--raw-accent-300);
+
+  --shadow-card:
+    0 1px 0 var(--border-highlight) inset,
+    0 10px 28px rgba(0, 0, 0, 0.42);
+
+  --btn-bg: var(--accent-primary);
+  --btn-bg-hover: var(--accent-primary-hover);
+  --btn-fg: var(--text-on-accent);
+}
+
+/* ---------- Geometric & Ergonomic Utility Classes ---------- */
+.ui-concentric {
+  --r-outer: var(--card-radius);
+  --pad: var(--card-pad);
+  /* Default: 24px - 16px = 8px (strict concentric radius on 4px/8px grid; floor 4px when diff <= 0) */
+  --r-inner: max(var(--radius-sm), calc(var(--r-outer) - var(--pad)));
+  border-radius: var(--r-outer);
+  padding: var(--pad);
+}
+
+.ui-concentric > .ui-concentric-inner {
+  border-radius: var(--r-inner);
+}
+
+.ui-hit-target {
+  min-width: var(--hit-min);
+  min-height: var(--hit-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-glass {
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+/* ---------- Accessibility: Reduced Motion & Reduced Transparency ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  .dark,
+  [data-theme="dark"],
+  [data-theme="light"],
+  .light {
+    --surface-glass: var(--surface-glass-solid);
+  }
+
+  .ui-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface-glass-solid);
+  }
+}
