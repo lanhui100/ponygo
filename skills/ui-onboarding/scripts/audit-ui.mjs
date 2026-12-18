@@ -812,10 +812,22 @@ async function main() {
         });
         const page = await context.newPage();
         try {
-          const resp = await page.goto(targetUrl, {
-            waitUntil: 'load',
-            timeout: opts.timeoutMs,
-          });
+          let resp;
+          try {
+            resp = await page.goto(targetUrl, {
+              waitUntil: 'networkidle',
+              timeout: Math.min(opts.timeoutMs, 10000),
+            });
+          } catch (navErr) {
+            if (/timeout/i.test(String(navErr && navErr.message))) {
+              resp = await page.goto(targetUrl, {
+                waitUntil: 'load',
+                timeout: opts.timeoutMs,
+              });
+            } else {
+              throw navErr;
+            }
+          }
           if (!resp) {
             evidenceErrors.push(`No HTTP response from ${targetUrl} (${cell.viewportName}/${cell.theme}).`);
             continue;
@@ -826,7 +838,35 @@ async function main() {
           }
 
           await applyTheme(page, cfg.dark_mode.strategy, cell.theme);
-          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+          await page.evaluate(async () => {
+            if (document.fonts && document.fonts.ready) {
+              try {
+                await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 400))]);
+              } catch {
+                // ignore
+              }
+            }
+            if (typeof document.getAnimations === 'function') {
+              const finite = document.getAnimations().filter((a) => {
+                try {
+                  const t =
+                    a.effect && typeof a.effect.getComputedTiming === 'function'
+                      ? a.effect.getComputedTiming()
+                      : null;
+                  return t && t.iterations !== Infinity;
+                } catch {
+                  return false;
+                }
+              });
+              if (finite.length > 0) {
+                await Promise.race([
+                  Promise.all(finite.map((a) => a.finished.catch(() => {}))),
+                  new Promise((r) => setTimeout(r, 900)),
+                ]);
+              }
+            }
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          });
 
           const res = await runPageAudit(page, {
             theme: cell.theme,

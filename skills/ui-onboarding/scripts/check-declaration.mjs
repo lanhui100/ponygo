@@ -331,6 +331,7 @@ function scanSourceFiles(files, stylingList, violations) {
     const isJsOrTs = ['.js', '.ts', '.jsx', '.tsx'].includes(ext);
 
     let inStyleTag = false;
+    let inMaskDecl = false;
 
     for (let i = 0; i < lines.length; i++) {
       const lineNo = i + 1;
@@ -359,7 +360,10 @@ function scanSourceFiles(files, stylingList, violations) {
             message: `Hardcoded Tailwind arbitrary color found at ${rel}:${lineNo}`,
           });
         } else if (!isCustomPropDecl && (isStyleFile || inStyleTag)) {
-          if (RAW_HEX_CSS_RE.test(sanitizedForHex) || RAW_FUNC_COLOR_RE.test(sanitizedForHex)) {
+          if (/^\s*(?:-webkit-)?mask(?:-image)?\s*:/i.test(line)) {
+            inMaskDecl = true;
+          }
+          if (!inMaskDecl && (RAW_HEX_CSS_RE.test(sanitizedForHex) || RAW_FUNC_COLOR_RE.test(sanitizedForHex))) {
             violations.push({
               rule: 'hardcoded-color',
               file: rel,
@@ -434,8 +438,12 @@ function scanSourceFiles(files, stylingList, violations) {
         }
       }
 
+      if (inMaskDecl && /[;}]/.test(line)) {
+        inMaskDecl = false;
+      }
       if (isMarkupOrComponent && /<\/style\s*>/i.test(line)) {
         inStyleTag = false;
+        inMaskDecl = false;
       }
     }
   }

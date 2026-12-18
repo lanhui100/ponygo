@@ -47,7 +47,7 @@ disable-model-invocation: false
 
 1. 运行 `ponygo ui init --mode brownfield`，填写 `stack.styling`、`dark_mode.strategy`、`tokens_file` 与 `targets`；初期可暂留空 `reference_page`，待确立标杆页后再填入。
 2. 运行渲染审计并生成棘轮基线：
-   `node <skill-dir>/scripts/audit-ui.mjs --config docs/ui-design.yaml --update-baseline`
+   `ponygo ui audit --level ui2 --update-baseline`
    固化 `.agents/ui-baseline.json`（历史存量违规不阻塞日常开发）。
 3. 日常 PR 使用 `ponygo ui audit --level ui1 --base <base-rev>` 仅拦截增量静态违规，并用 `ponygo ui audit --level ui2` 强制 `count(HEAD) <= count(base)`。
 4. 每清理一批历史违规后重跑 `--update-baseline`，使基线单调下降。

@@ -355,6 +355,56 @@ assert_eq "ui retire 拒绝 --skill-dir（exit 2）" "2" "$rc"
 out=$(cd "$D" && bash "$CLI" ui audit --level ui0 --skill-dir "$TMP_BASE/no-such-dir" 2>&1); rc=$?
 assert_eq "ui audit --level ui0 显式无效 --skill-dir 返回 exit 2" "2" "$rc"
 
+
+# 11. 真实项目实测加固项（--update-baseline 守卫与透传、mask-image 零误报、独立 CLAUDE.md 漂移检测）
+echo "--- [11] 真实项目加固项回归验证"
+
+# --update-baseline 仅允许在 ui audit --level ui2 下使用
+D=$(new_sandbox)
+(cd "$D" && bash "$CLI" ui init --mode brownfield >/dev/null 2>&1)
+out=$(cd "$D" && bash "$CLI" ui audit --level ui1 --update-baseline 2>&1); rc=$?
+assert_eq "ui audit --level ui1 --update-baseline 被拒绝（exit 2）" "2" "$rc"
+
+# mock skill 验证 --update-baseline 正确透传给 audit-ui.mjs
+MOCK_BL="$TMP_BASE/mock-bl-skill"
+mkdir -p "$MOCK_BL/references" "$MOCK_BL/scripts"
+printf '{"contract_version":"1.0.0"}\n' > "$MOCK_BL/references/contract.json"
+printf 'process.exit(0);\n' > "$MOCK_BL/scripts/check-declaration.mjs"
+printf 'if (!process.argv.includes("--update-baseline")) process.exit(1); process.exit(0);\n' > "$MOCK_BL/scripts/audit-ui.mjs"
+out=$(cd "$D" && bash "$CLI" ui audit --level ui2 --update-baseline --skill-dir "$MOCK_BL" 2>&1); rc=$?
+assert_eq "ui audit --level ui2 --update-baseline 透传至 audit-ui.mjs（exit 0）" "0" "$rc"
+
+# CSS mask-image / -webkit-mask-image 中的 #000 / rgba(0,0,0,...) 不误报为 hardcoded-color
+D=$(new_sandbox)
+(cd "$D" && bash "$CLI" ui init --mode greenfield >/dev/null 2>&1)
+cat > "$D/src/styles/mask.css" <<'MASK_CSS'
+.fade-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.5) 20%,
+    #000 80%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+}
+MASK_CSS
+out=$(cd "$D" && bash "$CLI" ui audit --level ui1 2>&1); rc=$?
+assert_eq "mask-image / -webkit-mask-image 透明通道色标零误报（exit 0）" "0" "$rc"
+
+# 独立 CLAUDE.md 单独漂移时 ui upgrade --check 应检出（exit 1）
+D=$(new_sandbox)
+printf '# Agents\n' > "$D/AGENTS.md"
+printf '# Claude\n' > "$D/CLAUDE.md"
+(cd "$D" && bash "$CLI" ui init --mode greenfield >/dev/null 2>&1)
+sed -i 's/标杆页参照/标杆页已改/' "$D/CLAUDE.md"
+out=$(cd "$D" && bash "$CLI" ui upgrade --check 2>&1); rc=$?
+assert_eq "独立 CLAUDE.md 投影漂移时 ui upgrade --check 返回 exit 1" "1" "$rc"
+out=$(cd "$D" && bash "$CLI" ui upgrade 2>&1); rc=$?
+assert_eq "ui upgrade 修复独立 CLAUDE.md 漂移（exit 0）" "0" "$rc"
+out=$(cd "$D" && bash "$CLI" ui upgrade --check 2>&1); rc=$?
+assert_eq "修复后 ui upgrade --check 恢复 exit 0" "0" "$rc"
+
 echo ""
 printf '##SUMMARY ui-dimension pass=%s fail=%s\n' "$PASS" "$FAIL"
 if [ "$FAIL" -ne 0 ]; then

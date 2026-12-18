@@ -1401,7 +1401,7 @@ UPGRADE_SUB=""
 # observe 独立变量族：OBSERVE_SUB 承载子命令（与顶层 CMD 分离，防 'observe audit' 被
 # 'audit)' 分支二次覆盖），OBSERVE_LEVEL 只收 ob0|ob1|ob2（不复用 LEVEL 的 S|M 值域）。
 OBSERVE_SUB=""; OBSERVE_LEVEL=""; OBSERVE_JSON=0; OBSERVE_SKILL_DIR=""; OBSERVE_MAPPING_FILE=""; OBSERVE_STRICT=0
-UI_SUB=""; UI_LEVEL=""; UI_MODE=""
+UI_SUB=""; UI_LEVEL=""; UI_MODE=""; UI_UPDATE_BASELINE=0
 # observe init/audit 旗标族（值型：--kind/--service/--dims/--anchor-<dim>/--reason-<dim>/--base）
 OBS_KIND=""; OBS_SERVICE=""; OBS_DIMS=""; OBS_FORCE=0; OBSERVE_BASE=""
 # F10 observe probe 旗标族（endpoint 只进内存，不落盘；token 只从 env 读）
@@ -1437,6 +1437,7 @@ while [ $# -gt 0 ]; do
     --json) OBSERVE_JSON=1 ;;
     --force) OBS_FORCE=1 ;;
     --mode) [ $# -ge 2 ] || die "--mode 需要取值（greenfield|brownfield）"; shift; UI_MODE="$1" ;;
+    --update-baseline) UI_UPDATE_BASELINE=1 ;;
     --skill-dir) [ $# -ge 2 ] || die "--skill-dir 需要目录取值（如 --skill-dir .agents/skills/observability-onboarding）"; shift; OBSERVE_SKILL_DIR="$1" ;;
     --mapping) [ $# -ge 2 ] || die "--mapping 需要文件取值（如 --mapping ./observe-mapping.txt）"; shift; OBSERVE_MAPPING_FILE="$1" ;;
     --base) [ $# -ge 2 ] || die "--base 需要取值（如 --base origin/main）"; shift; OBSERVE_BASE="$1" ;;
@@ -1614,6 +1615,10 @@ if [ "${CMD:-}" = "ui" ]; then
 fi
 if [ -n "${UI_MODE:-}" ] && ! { [ "${CMD:-}" = "ui" ] && [ "${UI_SUB:-}" = "init" ]; }; then
   die "--mode 仅适用于 'ponygo ui init'（greenfield|brownfield）"
+fi
+if [ "${UI_UPDATE_BASELINE:-0}" = "1" ] && ! { [ "${CMD:-}" = "ui" ] && [ "${UI_SUB:-}" = "audit" ] && [ "${UI_LEVEL:-}" = "ui2" ]; }; then
+  printf 'ponygo: --update-baseline 仅适用于 ponygo ui audit --level ui2\n' >&2
+  exit 2
 fi
 
 # --repair-skeleton 只属于 init（骨架补缺是 init 的旗标，不是新命令：命令面固定六条）；其余命令拒绝

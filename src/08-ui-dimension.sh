@@ -98,7 +98,7 @@ ui_skill_require() {
 # 声明文件发现：docs/ui-design.yaml > docs/ui-design.json > docs/ui-design.yml
 ui_decl_path() {
   local p
-  for p in docs/ui-design.yaml docs/ui-design.json docs/ui-design.yml; do
+  for p in docs/ui-design.yaml docs/ui-design.yml docs/ui-design.json; do
     if [ -f "$p" ]; then
       printf '%s\n' "$p"
       return 0
@@ -688,7 +688,7 @@ UI_YAML_BF
   if [ "$mode" = "greenfield" ]; then
     info "下一步：按技术栈调整 $decl_out 与 $showcase_out，随后运行 ponygo ui audit --level ui1"
   else
-    info "下一步：配置 $decl_out 的 stack.styling 与 targets，随后运行 --update-baseline 固化存量棘轮基线"
+    info "下一步：配置 $decl_out 的 stack.styling 与 targets，随后运行 ponygo ui audit --level ui2 --update-baseline 固化存量棘轮基线"
   fi
   exit 0
 }
@@ -752,8 +752,13 @@ ui_audit() {
       ui2_rc="2"
       final_rc=$(ui_rc_merge "$final_rc" 2)
     else
-      ui_run_node_script 180 "$skill_dir/scripts/audit-ui.mjs" --config "$decl"
-      r=$?
+      if [ "${UI_UPDATE_BASELINE:-0}" = "1" ]; then
+        ui_run_node_script 180 "$skill_dir/scripts/audit-ui.mjs" --config "$decl" --update-baseline
+        r=$?
+      else
+        ui_run_node_script 180 "$skill_dir/scripts/audit-ui.mjs" --config "$decl"
+        r=$?
+      fi
       ui2_rc="$r"
       final_rc=$(ui_rc_merge "$final_rc" "$r")
     fi
@@ -795,6 +800,10 @@ ui_upgrade() {
 
   ui_proj_in_sync "AGENTS.md"
   sync_rc=$?
+  if [ "$sync_rc" = "0" ] && ui_has_distinct_claude_md; then
+    ui_proj_in_sync "CLAUDE.md"
+    sync_rc=$?
+  fi
 
   echo "===== ponygo ui upgrade ====="
   printf 'skill: %s\n' "$skill_dir"
@@ -893,7 +902,7 @@ ui —— UI/UX 质量治理维度（判定 ui0/ui1/ui2；ui3 仅为人工审美
   ponygo ui status [--json]                       静态报告（只读，exit 0）：声明/Token/投影块/技能就绪度
   ponygo ui init   [--mode greenfield|brownfield] [--force] [--dry-run]
                                                   注入 AGENTS.md 受控投影块，生成 docs/ui-design.yaml 与 tokens.css
-  ponygo ui audit  [--level ui0|ui1|ui2] [--base <rev>] [--json] [--run-specs]
+  ponygo ui audit  [--level ui0|ui1|ui2] [--base <rev>] [--update-baseline] [--json] [--run-specs]
                                                   按 2 > 3 > 1 > 0 聚合退出码（--level ui3 返回 exit 2）
   ponygo ui upgrade [--check] [--dry-run]         核验 contract.json 契约版本并刷新 AGENTS.md 受控投影块
   ponygo ui retire --level <ui0|ui1|ui2|off> [--dry-run]
@@ -904,6 +913,7 @@ ui 选项：
   --mode greenfield|brownfield  init 模式（默认 greenfield）
   --level ui0|ui1|ui2|off       audit 目标档（ui0/ui1/ui2；ui3 显式拒绝 exit 2）或 retire 目标档
   --base <rev>                  ui1 增量 Git Diff 基线（audit 专用）
+  --update-baseline             固化或更新 Brownfield 棘轮基线（仅 ui audit --level ui2）
   --json                        单行固定词表 JSON 输出（ui status|audit）
   --run-specs                   显式 opt-in 运行 ui-onboarding/specs/run-specs.mjs 自测套件
   --skill-dir <dir>             指定 ui-onboarding 技能目录（优先级高于 env PONYGO_UI_SKILL_DIR）
