@@ -786,6 +786,65 @@ async function runSpecs() {
       assert.equal(rMissingState.status, 3, `Expected missing storage_state to exit 3, got ${rMissingState.status}`);
       assert.match(rMissingState.stderr, /auth\.storage_state file not found/);
     });
+
+    await testCase('Spec 10: forbid_palette_utilities enforces semantic @theme tokens (boolean, list, validation)', async () => {
+      const dPal = makeTempProject('s10pal');
+      tempDirs.push(dPal);
+      writeFile(
+        dPal,
+        'src/styles/tokens.css',
+        ':root { color-scheme: light; --raw-orange-600: #ea580c; --accent-primary: var(--raw-orange-600); --hit-min: 44px; }\n.dark, [data-theme="dark"] { color-scheme: dark; }\n'
+      );
+      writeFile(dPal, 'src/pages/showcase.html', showcaseHtml);
+      writeFile(
+        dPal,
+        'src/App.vue',
+        '<template>\n  <!-- bg-orange-500 in comment is ignored -->\n  <button class="bg-brand text-fg hover:bg-orange-500 focus:border-blue-600/80 bg-slate-100">Go</button>\n</template>\n<style>\n:root { --local-orange-500: var(--accent-primary); }\n</style>\n'
+      );
+
+      // 10a: Default (unset) allows named Tailwind palette utilities
+      writeFile(dPal, 'docs/ui-design.yaml', makeConfig({ mode: 'greenfield', targets: [`${baseUrl}/__ui-kit`] }));
+      const rDefault = await runNode(CHECK_DECL, ['--root', dPal, '--today', '2026-12-18'], dPal);
+      assert.equal(rDefault.status, 0, `Expected default forbid_palette_utilities to PASS, got ${rDefault.status}:\n${rDefault.stderr}`);
+
+      // 10b: forbid_palette_utilities: true flags chromatic palettes (orange/blue) but allows bg-brand, bg-slate-100, comments, and CSS custom props
+      writeFile(
+        dPal,
+        'docs/ui-design.yaml',
+        makeConfig({ mode: 'greenfield', targets: [`${baseUrl}/__ui-kit`] }) + 'forbid_palette_utilities: true\n'
+      );
+      const rAll = await runNode(CHECK_DECL, ['--root', dPal, '--today', '2026-12-18', '--json'], dPal);
+      assert.equal(rAll.status, 1, `Expected forbid_palette_utilities: true to FAIL, got ${rAll.status}`);
+      const rAllJson = JSON.parse(rAll.stdout);
+      assert.equal(rAllJson.violations.filter((v) => v.rule === 'forbidden-palette-utility').length, 1);
+
+      // 10c: forbid_palette_utilities: [emerald] allows orange/blue, while [orange] flags orange
+      writeFile(
+        dPal,
+        'docs/ui-design.yaml',
+        makeConfig({ mode: 'greenfield', targets: [`${baseUrl}/__ui-kit`] }) + 'forbid_palette_utilities: [emerald]\n'
+      );
+      const rEmerald = await runNode(CHECK_DECL, ['--root', dPal, '--today', '2026-12-18'], dPal);
+      assert.equal(rEmerald.status, 0, `Expected [emerald] to allow orange/blue, got ${rEmerald.status}:\n${rEmerald.stderr}`);
+
+      writeFile(
+        dPal,
+        'docs/ui-design.yaml',
+        makeConfig({ mode: 'greenfield', targets: [`${baseUrl}/__ui-kit`] }) + 'forbid_palette_utilities: [orange]\n'
+      );
+      const rOrange = await runNode(CHECK_DECL, ['--root', dPal, '--today', '2026-12-18'], dPal);
+      assert.equal(rOrange.status, 1, `Expected [orange] to flag hover:bg-orange-500, got ${rOrange.status}`);
+      assert.match(rOrange.stderr, /forbidden-palette-utility/);
+
+      // 10d: Unknown palette name exits 2 (config error)
+      writeFile(
+        dPal,
+        'docs/ui-design.yaml',
+        makeConfig({ mode: 'greenfield', targets: [`${baseUrl}/__ui-kit`] }) + 'forbid_palette_utilities: [notacolor]\n'
+      );
+      const rBad = await runNode(CHECK_DECL, ['--root', dPal, '--today', '2026-12-18'], dPal);
+      assert.equal(rBad.status, 2, `Expected unknown palette name to exit 2, got ${rBad.status}`);
+    });
   } finally {
     server.close();
     for (const d of tempDirs) {

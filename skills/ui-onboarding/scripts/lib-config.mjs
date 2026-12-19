@@ -19,6 +19,19 @@ export const ALLOWED_EXEMPTION_RULES = new Set([
 
 const FORBIDDEN_OBJ_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+export const TAILWIND_CHROMATIC_PALETTES = [
+  'red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal',
+  'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose',
+];
+
+export const TAILWIND_ALL_PALETTES = [
+  ...TAILWIND_CHROMATIC_PALETTES,
+  'slate', 'gray', 'zinc', 'neutral', 'stone',
+];
+
+const TAILWIND_ALL_PALETTES_SET = new Set(TAILWIND_ALL_PALETTES);
+
+
 export function loadContract() {
   try {
     return JSON.parse(fs.readFileSync(CONTRACT_PATH, 'utf8'));
@@ -556,6 +569,23 @@ export function validateSchemaAndCommon(cfg, rootDir, contract) {
 
   if (cfg.dark_mode && cfg.dark_mode.strict_pairing !== undefined && typeof cfg.dark_mode.strict_pairing !== 'boolean') {
     configErrors.push('dark_mode.strict_pairing must be a boolean when specified.');
+  }
+
+  if (cfg.forbid_palette_utilities !== undefined && cfg.forbid_palette_utilities !== null) {
+    const fpu = cfg.forbid_palette_utilities;
+    if (typeof fpu !== 'boolean') {
+      if (!Array.isArray(fpu) || fpu.length === 0) {
+        configErrors.push('forbid_palette_utilities must be a boolean or a non-empty array of Tailwind palette names.');
+      } else if (fpu.length > 25) {
+        configErrors.push(`forbid_palette_utilities exceeds max 25 entries (got ${fpu.length}).`);
+      } else {
+        for (const entry of fpu) {
+          if (typeof entry !== 'string' || !TAILWIND_ALL_PALETTES_SET.has(entry.toLowerCase())) {
+            configErrors.push(`forbid_palette_utilities contains unknown Tailwind palette "${entry}".`);
+          }
+        }
+      }
+    }
   }
 
   // Optional built-in loopback static server for ui2

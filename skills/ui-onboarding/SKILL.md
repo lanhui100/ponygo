@@ -57,6 +57,7 @@ disable-model-invocation: false
 
 - 契约清单：[references/contract.json](references/contract.json)
 - 三层 Token 基准模板：[references/tokens.css](references/tokens.css)
+- Tailwind v4 语义主题映射模板（`@theme inline`）：[references/tailwind-theme.example.css](references/tailwind-theme.example.css)
 - 声明契约参考样例：[references/ui-design.example.yaml](references/ui-design.example.yaml)
 - 零依赖示范页参考脚手架：[references/showcase.example.html](references/showcase.example.html)
 - 可复用 GitHub Actions 工作流模板：[references/ui-governance.reusable.yml](references/ui-governance.reusable.yml)
