@@ -14,9 +14,9 @@
 
       body {
         margin: 0;
-        font-family: var(--font-sans);
-        font-size: var(--text-base);
-        line-height: var(--leading-normal);
+        font-family: var(--ds-font-sans);
+        font-size: var(--ds-text-base);
+        line-height: var(--ds-leading-normal);
         background: var(--surface-canvas);
         color: var(--text-primary);
       }
@@ -24,9 +24,9 @@
       .page {
         max-width: 960px;
         margin: 0 auto;
-        padding: var(--space-6) var(--space-4);
+        padding: var(--ds-space-6) var(--ds-space-4);
         display: grid;
-        gap: var(--space-6);
+        gap: var(--ds-space-6);
       }
 
       .header {
@@ -34,15 +34,15 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: var(--space-4);
-        padding: var(--space-3) var(--space-4);
-        border-radius: var(--radius-md);
+        gap: var(--ds-space-4);
+        padding: var(--ds-space-3) var(--ds-space-4);
+        border-radius: var(--ds-radius-md);
         border: 1px solid var(--border-subtle);
       }
 
       .section {
         display: grid;
-        gap: var(--space-3);
+        gap: var(--ds-space-3);
       }
 
       .muted {
@@ -56,20 +56,20 @@
       .swatches {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-        gap: var(--space-3);
+        gap: var(--ds-space-3);
       }
 
       .swatch {
         border: 1px solid var(--border-subtle);
-        border-radius: var(--radius-md);
-        padding: var(--space-3);
+        border-radius: var(--ds-radius-md);
+        padding: var(--ds-space-3);
         background: var(--surface-card);
       }
 
       .swatch-bar {
         height: 40px;
-        border-radius: var(--radius-sm);
-        margin-bottom: var(--space-2);
+        border-radius: var(--ds-radius-sm);
+        margin-bottom: var(--ds-space-2);
         border: 1px solid var(--border-subtle);
       }
 
@@ -88,14 +88,14 @@
       .btn-row {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--space-3);
+        gap: var(--ds-space-3);
         align-items: center;
       }
 
       .btn {
         font: inherit;
         font-weight: 600;
-        padding: var(--space-2) var(--space-4);
+        padding: var(--ds-space-2) var(--ds-space-4);
         border-radius: var(--btn-radius);
         border: 1px solid transparent;
         cursor: pointer;
@@ -151,19 +151,19 @@
       .card-inner {
         background: var(--surface-elevated);
         border: 1px solid var(--border-subtle);
-        padding: var(--space-4);
+        padding: var(--ds-space-4);
       }
 
       .form-group {
         display: grid;
-        gap: var(--space-2);
+        gap: var(--ds-space-2);
         max-width: 420px;
       }
 
       .input-field {
         width: 100%;
         min-height: var(--hit-min);
-        padding: var(--space-2) var(--space-3);
+        padding: var(--ds-space-2) var(--ds-space-3);
         font: inherit;
         color: var(--text-primary);
         background: var(--surface-card);
@@ -181,10 +181,10 @@
     <main class="page">
       <header class="header ui-glass">
         <div>
-          <h1 style="margin: 0; font-size: var(--text-2xl); line-height: var(--leading-tight);">
+          <h1 style="margin: 0; font-size: var(--ds-text-2xl); line-height: var(--ds-leading-tight);">
             UI Reference Showcase
           </h1>
-          <p class="muted" style="margin: var(--space-2) 0 0;">
+          <p class="muted" style="margin: var(--ds-space-2) 0 0;">
             Zero-dependency golden specimen template referencing <code>tokens.css</code>.
           </p>
         </div>
@@ -199,7 +199,7 @@
       </header>
 
       <section class="section" aria-labelledby="palette-heading">
-        <h2 id="palette-heading" style="margin: 0; font-size: var(--text-lg);">
+        <h2 id="palette-heading" style="margin: 0; font-size: var(--ds-text-lg);">
           90-8-2 Optical Palette
         </h2>
         <div class="swatches">
@@ -222,7 +222,7 @@
       </section>
 
       <section class="section" data-ui-specimen="typography" aria-labelledby="type-heading">
-        <h2 id="type-heading" style="margin: 0; font-size: var(--text-xl); line-height: var(--leading-tight);">
+        <h2 id="type-heading" style="margin: 0; font-size: var(--ds-text-xl); line-height: var(--ds-leading-tight);">
           Typography Scale &amp; Tabular Metrics
         </h2>
         <p style="margin: 0; max-width: 60ch;">
@@ -234,7 +234,7 @@
       </section>
 
       <section class="section" aria-labelledby="btn-heading">
-        <h2 id="btn-heading" style="margin: 0; font-size: var(--text-lg);">
+        <h2 id="btn-heading" style="margin: 0; font-size: var(--ds-text-lg);">
           Five-State Interactive Buttons
         </h2>
         <div class="btn-row">
@@ -251,13 +251,13 @@
       </section>
 
       <section class="section" aria-labelledby="card-heading">
-        <h2 id="card-heading" style="margin: 0; font-size: var(--text-lg);">
+        <h2 id="card-heading" style="margin: 0; font-size: var(--ds-text-lg);">
           Concentric Radius Card
         </h2>
         <article class="card ui-concentric" data-ui-specimen="card">
           <div class="card-inner ui-concentric-inner">
             <strong>Inner Surface (r_inner = r_outer - pad: 24px - 16px = 8px)</strong>
-            <p class="muted" style="margin: var(--space-2) 0 0;">
+            <p class="muted" style="margin: var(--ds-space-2) 0 0;">
               Uses layered elevation in light mode and optical top-edge highlight in dark mode.
             </p>
           </div>
@@ -265,7 +265,7 @@
       </section>
 
       <section class="section" aria-labelledby="form-heading">
-        <h2 id="form-heading" style="margin: 0; font-size: var(--text-lg);">
+        <h2 id="form-heading" style="margin: 0; font-size: var(--ds-text-lg);">
           Ergonomic Form Hit-Target
         </h2>
         <div class="form-group">

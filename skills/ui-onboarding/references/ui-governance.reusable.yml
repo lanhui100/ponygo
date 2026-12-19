@@ -1,0 +1,82 @@
+# PonyGo UI Governance — Reusable GitHub Actions Workflow Template
+# Copy to `.github/workflows/ui-governance.yml` in a consumer repository and adjust build steps.
+name: UI Governance (PonyGo ui1 + ui2)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT_VERSION: "1.51.1"
+
+jobs:
+  ui-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout PonyGo governance scripts (pin ref to a verified commit SHA)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: lanhui100/ponygo
+          # Replace with the 40-char commit SHA of the PonyGo release you want to pin:
+          ref: main
+          persist-credentials: false
+          path: .ponygo-tools
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Run ui1 static declaration & token gate
+        run: |
+          node .ponygo-tools/skills/ui-onboarding/scripts/check-declaration.mjs \
+            --root . \
+            --config docs/ui-design.yaml
+
+      # Replace or adapt the build step below to match your frontend package manager
+      - name: Build frontend bundle
+        run: |
+          APP_DIR="."
+          [ -f web/package.json ] && APP_DIR="web"
+          if [ -f "$APP_DIR/pnpm-lock.yaml" ]; then
+            corepack enable && pnpm --dir "$APP_DIR" install --frozen-lockfile && pnpm --dir "$APP_DIR" run build
+          elif [ -f "$APP_DIR/yarn.lock" ]; then
+            corepack enable && yarn --cwd "$APP_DIR" install --frozen-lockfile && yarn --cwd "$APP_DIR" build
+          elif [ -f "$APP_DIR/package-lock.json" ]; then
+            npm --prefix "$APP_DIR" ci && npm --prefix "$APP_DIR" run build
+          fi
+
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
+
+      - name: Install Playwright Chromium runner
+        run: |
+          mkdir -p /tmp/pw-runner
+          npm --prefix /tmp/pw-runner install --no-save "playwright@${PLAYWRIGHT_VERSION}"
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            /tmp/pw-runner/node_modules/.bin/playwright install --with-deps chromium
+          fi
+
+      - name: Run ui2 Playwright rendered audit
+        env:
+          NODE_PATH: /tmp/pw-runner/node_modules
+        run: |
+          # If docs/ui-design.yaml declares `serve.static_dir`, audit-ui.mjs automatically
+          # hosts a local loopback static server and tears it down on exit.
+          node .ponygo-tools/skills/ui-onboarding/scripts/audit-ui.mjs \
+            --root . \
+            --config docs/ui-design.yaml

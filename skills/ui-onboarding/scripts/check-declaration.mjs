@@ -119,6 +119,73 @@ function checkReferencePage(cfg, rootDir, violations) {
   }
 }
 
+function stripAtRuleBlocks(css, headerRe) {
+  let out = '';
+  let i = 0;
+  while (i < css.length) {
+    headerRe.lastIndex = i;
+    const m = headerRe.exec(css);
+    if (!m) {
+      out += css.slice(i);
+      break;
+    }
+    out += css.slice(i, m.index);
+    const openBrace = css.indexOf('{', m.index);
+    if (openBrace === -1) {
+      out += css.slice(m.index);
+      break;
+    }
+    let depth = 0;
+    let j = openBrace;
+    for (; j < css.length; j++) {
+      if (css[j] === '{') depth++;
+      else if (css[j] === '}') {
+        depth--;
+        if (depth === 0) {
+          j++;
+          break;
+        }
+      }
+    }
+    i = j;
+  }
+  return out;
+}
+
+function stripHtmlCommentsLinear(src) {
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    const start = src.indexOf('<!--', i);
+    if (start === -1) {
+      out += src.slice(i);
+      break;
+    }
+    const end = src.indexOf('-->', start + 4);
+    if (end === -1) {
+      out += src.slice(i);
+      break;
+    }
+    out += src.slice(i, start);
+    out += src.slice(start, end + 3).replace(/[^\n]/g, ' ');
+    i = end + 3;
+  }
+  return out;
+}
+
+function extractRootRuleBodies(css) {
+  const bodies = [];
+  const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
+  let m;
+  while ((m = ruleRe.exec(css)) !== null) {
+    const selectorList = m[1].split(',');
+    if (selectorList.some((sel) => /(?:^|\s):root(?![a-zA-Z0-9_-])/.test(sel.trim()))) {
+      bodies.push(m[2]);
+    }
+  }
+  return bodies;
+}
+
 function checkTokensDrift(cfg, rootDir, configErrors, violations) {
   const tokensAbs = resolveInsideRoot(rootDir, cfg.tokens_file);
   if (!tokensAbs || !fs.existsSync(tokensAbs) || !fs.statSync(tokensAbs).isFile()) {
@@ -172,6 +239,44 @@ function checkTokensDrift(cfg, rootDir, configErrors, violations) {
         rule: 'dark-strategy-mismatch',
         file: cfg.tokens_file,
         message: 'dark_mode.strategy is "data-theme" but tokens.css has no [data-theme="dark"] selector.',
+      });
+    }
+  }
+
+  // 3) Check color-scheme consistency when dark_mode.strategy is explicit (class / data-theme)
+  if (strategy === 'class' || strategy === 'data-theme') {
+    const withoutDarkMedia = stripAtRuleBlocks(cleanCss, /@media\s*\([^)]*prefers-color-scheme\s*:\s*dark[^)]*\)\s*\{/g);
+    for (const body of extractRootRuleBodies(withoutDarkMedia)) {
+      if (/\bcolor-scheme\s*:\s*(?:light\s+dark|dark\s+light)\b/i.test(body)) {
+        violations.push({
+          rule: 'color-scheme-mismatch',
+          file: cfg.tokens_file,
+          message: `dark_mode.strategy is "${strategy}" but :root declares "color-scheme: light dark" (use "color-scheme: light" in :root and "color-scheme: dark" inside .dark / [data-theme="dark"]).`,
+        });
+        break;
+      }
+    }
+  }
+
+  // 4) Check Tailwind CSS v4 @layer theme reserved token collisions in unlayered :root
+  const hasTailwind = Array.isArray(cfg.stack?.styling) &&
+    cfg.stack.styling.some((s) => String(s).toLowerCase().includes('tailwind'));
+  if (hasTailwind) {
+    // Strip arbitrary-depth @layer ... { ... } and @theme { ... } blocks so intentional theme overrides aren't flagged
+    const unlayeredCss = stripAtRuleBlocks(cleanCss, /@(?:layer|theme)\b[^{;]*\{/g);
+    const twReservedRe = /(--(?:radius-(?:xs|sm|md|lg|xl|2xl|3xl|4xl)|text-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl|7xl|8xl|9xl)|leading-(?:none|tight|snug|normal|relaxed|loose)|space-[0-9]+|spacing))\s*:/g;
+    const collided = new Set();
+    for (const body of extractRootRuleBodies(unlayeredCss)) {
+      let tm;
+      while ((tm = twReservedRe.exec(body)) !== null) {
+        collided.add(tm[1]);
+      }
+    }
+    if (collided.size > 0) {
+      violations.push({
+        rule: 'tailwind-token-collision',
+        file: cfg.tokens_file,
+        message: `Unlayered :root tokens collide with Tailwind CSS v4 @layer theme variables (${Array.from(collided).slice(0, 6).join(', ')}). Prefix custom scale tokens (e.g. --ds-*) to prevent shadowing Tailwind utilities.`,
       });
     }
   }
@@ -307,7 +412,44 @@ function collectFiles(rootDir, baseRev, exts, tokensAbs, configErrors) {
   return files;
 }
 
-function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = []) {
+function checkTailwindV4DarkVariant(cfg, files, tokensAbs, violations) {
+  const strategy = cfg.dark_mode?.strategy;
+  if (strategy !== 'class' && strategy !== 'data-theme') return;
+  const hasTailwind = Array.isArray(cfg.stack?.styling) &&
+    cfg.stack.styling.some((s) => String(s).toLowerCase().includes('tailwind'));
+  if (!hasTailwind) return;
+
+  const cssPaths = files.filter((f) => f.abs.toLowerCase().endsWith('.css')).map((f) => f.abs);
+  if (tokensAbs && !cssPaths.includes(tokensAbs)) cssPaths.push(tokensAbs);
+
+  let twV4ImportFile = null;
+  let hasCustomVariantDark = false;
+  for (const abs of cssPaths) {
+    let raw;
+    try {
+      raw = fs.readFileSync(abs, 'utf8');
+    } catch {
+      continue;
+    }
+    const clean = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+    if (/@import\s+["']tailwindcss["']/.test(clean)) {
+      twV4ImportFile = abs;
+    }
+    if (/@custom-variant\s+dark\b/.test(clean)) {
+      hasCustomVariantDark = true;
+    }
+  }
+
+  if (twV4ImportFile && !hasCustomVariantDark) {
+    violations.push({
+      rule: 'tailwind-dark-variant-missing',
+      file: cfg.tokens_file,
+      message: `Tailwind CSS v4 (@import "tailwindcss") detected with dark_mode.strategy="${strategy}" but no "@custom-variant dark" directive found. Add "@custom-variant dark (&:where(.dark, .dark *));" (or [data-theme="dark"]) so dark: utilities respond to theme toggling.`,
+    });
+  }
+}
+
+function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = [], strictDarkPairing = false) {
   const allowedRadiiSet = new Set(Array.isArray(allowedRadiiPx) ? allowedRadiiPx : []);
   const lowerStack = stylingList.map((s) => s.toLowerCase());
   const hasTailwind = lowerStack.some((s) => s.includes('tailwind'));
@@ -324,11 +466,14 @@ function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = []) {
 
   for (const { abs, rel } of files) {
     const raw = fs.readFileSync(abs, 'utf8');
-    const withoutBlockComments = raw.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
-    const lines = withoutBlockComments.split(/\r?\n/);
     const ext = path.extname(abs).toLowerCase();
     const isStyleFile = ['.css', '.scss', '.sass', '.less'].includes(ext);
     const isMarkupOrComponent = ['.html', '.vue', '.svelte'].includes(ext);
+    let withoutBlockComments = raw.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+    if (isMarkupOrComponent) {
+      withoutBlockComments = stripHtmlCommentsLinear(withoutBlockComments);
+    }
+    const lines = withoutBlockComments.split(/\r?\n/);
     const isJsOrTs = ['.js', '.ts', '.jsx', '.tsx'].includes(ext);
 
     let inStyleTag = false;
@@ -349,7 +494,7 @@ function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = []) {
           .replace(/\b(?:href|xlink:href)\s*=\s*['"]#[^'"]*['"]/gi, '');
 
         const isCustomPropDecl = /^\s*--[a-z0-9-]+\s*:/i.test(line);
-        const isInlineStyleAttr = /\bstyle\s*=/.test(line);
+        const isInlineStyleAttr = /(?:^|[\s:])style\s*=/.test(line);
         const isCssPropLine = /^\s*[a-z-]+\s*:\s*/i.test(line);
 
         // 1) Hardcoded color check
@@ -437,6 +582,28 @@ function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = []) {
             message: `Prohibited "transition: all" / "transition-all" found at ${rel}:${lineNo}`,
           });
         }
+
+        // 4) Optional strict dark-mode pairing check (per property category: bg / text / border)
+        if (hasTailwind && strictDarkPairing && /\bclass(?:Name)?\s*=/.test(line)) {
+          const missingCats = [];
+          if (/\b(?:bg-white|bg-(?:slate|gray|zinc|neutral|stone)-(?:50|100))\b/.test(line) && !/\bdark:bg-/.test(line)) {
+            missingCats.push('bg');
+          }
+          if (/\btext-(?:slate|gray|zinc|neutral|stone)-(?:800|900|950)\b/.test(line) && !/\bdark:text-/.test(line)) {
+            missingCats.push('text');
+          }
+          if (/\bborder-(?:slate|gray|zinc|neutral|stone)-(?:100|200)\b/.test(line) && !/\bdark:border-/.test(line)) {
+            missingCats.push('border');
+          }
+          if (missingCats.length > 0) {
+            violations.push({
+              rule: 'unpaired-light-utility',
+              file: rel,
+              line: lineNo,
+              message: `Light-only Tailwind utility (${missingCats.join(', ')}) without matching dark:${missingCats[0]}-* counterpart at ${rel}:${lineNo} (use semantic CSS variable or add dark: variant).`,
+            });
+          }
+        }
       }
 
       if (inMaskDecl && /[;}]/.test(line)) {
@@ -501,7 +668,11 @@ function main() {
 
     const exts = getScanExtensions(cfg.stack.styling);
     const files = collectFiles(opts.root, opts.base, exts, tokensAbs, configErrors);
-    scanSourceFiles(files, cfg.stack.styling, violations, cfg.allowed_radii_px);
+    // Only check Tailwind v4 @custom-variant dark on full scans (when CSS entry file is in scope)
+    if (opts.base === null) {
+      checkTailwindV4DarkVariant(cfg, files, tokensAbs, violations);
+    }
+    scanSourceFiles(files, cfg.stack.styling, violations, cfg.allowed_radii_px, Boolean(cfg.dark_mode?.strict_pairing));
   }
 
   const codes = [];
@@ -531,6 +702,9 @@ function main() {
   }
   if (exitCode === 0) {
     console.error(`[ui1] PASS (${report.config}, mode=${report.mode}, 0 violations)`);
+    if (report.mode === 'brownfield' && opts.base === null) {
+      console.error('[ui1] HINT: Full-repo static scan reached 0 violations. Once ui2 baseline is also 0, graduate to "mode: greenfield" in docs/ui-design.yaml.');
+    }
   }
 
   process.exit(exitCode);

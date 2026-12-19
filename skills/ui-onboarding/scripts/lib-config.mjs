@@ -554,6 +554,101 @@ export function validateSchemaAndCommon(cfg, rootDir, contract) {
     }
   }
 
+  if (cfg.dark_mode && cfg.dark_mode.strict_pairing !== undefined && typeof cfg.dark_mode.strict_pairing !== 'boolean') {
+    configErrors.push('dark_mode.strict_pairing must be a boolean when specified.');
+  }
+
+  // Optional built-in loopback static server for ui2
+  if (cfg.serve !== undefined && cfg.serve !== null) {
+    if (typeof cfg.serve !== 'object' || Array.isArray(cfg.serve)) {
+      configErrors.push('serve must be an object.');
+    } else {
+      if (typeof cfg.serve.static_dir !== 'string' || !cfg.serve.static_dir.trim()) {
+        configErrors.push('serve.static_dir is required and must be a non-empty relative path when serve is configured.');
+      } else if (PLACEHOLDER_RE.test(cfg.serve.static_dir)) {
+        configErrors.push(`serve.static_dir contains an unresolved placeholder: ${cfg.serve.static_dir}`);
+      } else if (!resolveInsideRoot(rootDir, cfg.serve.static_dir)) {
+        configErrors.push(`serve.static_dir escapes repository root or is absolute: ${cfg.serve.static_dir}`);
+      }
+      if (cfg.serve.host !== undefined && cfg.serve.host !== null) {
+        const allowedHosts = new Set(['127.0.0.1', 'localhost', '::1']);
+        if (typeof cfg.serve.host !== 'string' || !allowedHosts.has(cfg.serve.host.trim())) {
+          configErrors.push('serve.host must be a loopback address ("127.0.0.1", "localhost", or "::1").');
+        }
+      }
+      if (cfg.serve.port !== undefined && cfg.serve.port !== null) {
+        if (typeof cfg.serve.port !== 'number' || !Number.isInteger(cfg.serve.port) || cfg.serve.port < 1 || cfg.serve.port > 65535) {
+          configErrors.push(`serve.port must be an integer between 1 and 65535 (got ${JSON.stringify(cfg.serve.port)}).`);
+        }
+      }
+      if (cfg.serve.spa_fallback !== undefined && typeof cfg.serve.spa_fallback !== 'boolean') {
+        configErrors.push('serve.spa_fallback must be a boolean when specified.');
+      }
+    }
+  }
+
+  // Optional authentication & API mock hooks for ui2
+  if (cfg.auth !== undefined && cfg.auth !== null) {
+    if (typeof cfg.auth !== 'object' || Array.isArray(cfg.auth)) {
+      configErrors.push('auth must be an object.');
+    } else {
+      if (cfg.auth.storage_state !== undefined && cfg.auth.storage_state !== null) {
+        if (typeof cfg.auth.storage_state !== 'string' || !cfg.auth.storage_state.trim()) {
+          configErrors.push('auth.storage_state must be a non-empty relative path when specified.');
+        } else if (PLACEHOLDER_RE.test(cfg.auth.storage_state)) {
+          configErrors.push(`auth.storage_state contains an unresolved placeholder: ${cfg.auth.storage_state}`);
+        } else if (!resolveInsideRoot(rootDir, cfg.auth.storage_state)) {
+          configErrors.push(`auth.storage_state escapes repository root or is absolute: ${cfg.auth.storage_state}`);
+        }
+      }
+      for (const mapKey of ['local_storage', 'extra_http_headers']) {
+        const m = cfg.auth[mapKey];
+        if (m !== undefined && m !== null) {
+          if (typeof m !== 'object' || Array.isArray(m)) {
+            configErrors.push(`auth.${mapKey} must be a key-value object.`);
+          } else {
+            const VALID_HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+            for (const [k, v] of Object.entries(m)) {
+              if (mapKey === 'extra_http_headers' && !VALID_HEADER_NAME_RE.test(k)) {
+                configErrors.push(`auth.extra_http_headers contains invalid HTTP header name: "${k}".`);
+              }
+              if (typeof v !== 'string') {
+                configErrors.push(`auth.${mapKey}.${k} must be a string.`);
+              } else if (PLACEHOLDER_RE.test(v)) {
+                configErrors.push(`auth.${mapKey}.${k} contains an unresolved placeholder.`);
+              } else if (mapKey === 'extra_http_headers' && /[\r\n]/.test(v)) {
+                configErrors.push(`auth.extra_http_headers.${k} contains forbidden CR/LF characters.`);
+              }
+            }
+          }
+        }
+      }
+      if (cfg.auth.mock_routes !== undefined && cfg.auth.mock_routes !== null) {
+        if (!Array.isArray(cfg.auth.mock_routes)) {
+          configErrors.push('auth.mock_routes must be an array.');
+        } else if (cfg.auth.mock_routes.length > 30) {
+          configErrors.push(`auth.mock_routes has ${cfg.auth.mock_routes.length} entries (max 30 allowed).`);
+        } else {
+          cfg.auth.mock_routes.forEach((mr, i) => {
+            if (!mr || typeof mr !== 'object' || Array.isArray(mr)) {
+              configErrors.push(`auth.mock_routes[${i}] must be an object.`);
+              return;
+            }
+            if (typeof mr.url_pattern !== 'string' || !mr.url_pattern.trim()) {
+              configErrors.push(`auth.mock_routes[${i}].url_pattern is required and must be a non-empty string.`);
+            }
+            if (mr.status !== undefined && (!Number.isInteger(mr.status) || mr.status < 100 || mr.status > 599)) {
+              configErrors.push(`auth.mock_routes[${i}].status must be an HTTP status integer (100..599).`);
+            }
+            if (mr.content_type !== undefined && (typeof mr.content_type !== 'string' || !mr.content_type.trim())) {
+              configErrors.push(`auth.mock_routes[${i}].content_type must be a non-empty string.`);
+            }
+          });
+        }
+      }
+    }
+  }
+
   if (cfg.allowed_radii_px !== undefined && cfg.allowed_radii_px !== null) {
     if (!Array.isArray(cfg.allowed_radii_px)) {
       configErrors.push('allowed_radii_px must be an array of non-negative numbers (0..64, max 8 entries).');

@@ -14,6 +14,8 @@ stack:
 # Dark mode activation strategy: media | class | data-theme
 dark_mode:
   strategy: data-theme
+  # Optional: enforce dark: pairing on hardcoded light-only Tailwind utilities
+  # strict_pairing: true
 
 # Relative path to the project's Design Tokens CSS file
 tokens_file: src/styles/tokens.css
@@ -45,6 +47,24 @@ hit_target:
 
 # Optional off-4px-grid radii whitelist (0..64, max 8 entries; e.g. [2] for sharp industrial micro-radius)
 # allowed_radii_px: [2]
+
+# Optional built-in loopback static file server managed by ui2 (eliminates manual preview server setup)
+# serve:
+#   static_dir: dist
+#   host: 127.0.0.1
+#   port: 4173
+#   spa_fallback: true
+
+# Optional authentication & API mock hooks for auditing protected routes in ui2
+# auth:
+#   storage_state: tests/ui-auth-state.json
+#   local_storage:
+#     app_token: "smoke-test-token"
+#   mock_routes:
+#     - url_pattern: "**/api/health"
+#       status: 200
+#       content_type: "application/json"
+#       body: '{"status":"ok"}'
 
 # Brownfield ratchet baseline path
 baseline_file: .agents/ui-baseline.json
