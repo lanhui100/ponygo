@@ -48,6 +48,11 @@ hit_target:
 # Optional off-4px-grid radii whitelist (0..64, max 8 entries; e.g. [2] for sharp industrial micro-radius)
 # allowed_radii_px: [2]
 
+# Optional: forbid named Tailwind palette utilities (e.g. bg-orange-500, text-blue-600) so components
+# use semantic @theme inline utilities backed by tokens.css (enables one-file re-theming).
+# Accepts true (all 17 chromatic palettes) or a list of palette names (e.g. [orange, blue]).
+# forbid_palette_utilities: true
+
 # Optional built-in loopback static file server managed by ui2 (eliminates manual preview server setup)
 # serve:
 #   static_dir: dist

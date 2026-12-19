@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import {
   PLACEHOLDER_RE,
   loadContract,
+  TAILWIND_CHROMATIC_PALETTES,
   resolveInsideRoot,
   findConfigPath,
   loadConfigFile,
@@ -449,7 +450,7 @@ function checkTailwindV4DarkVariant(cfg, files, tokensAbs, violations) {
   }
 }
 
-function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = [], strictDarkPairing = false) {
+function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = [], strictDarkPairing = false, forbidPaletteUtilities = false) {
   const allowedRadiiSet = new Set(Array.isArray(allowedRadiiPx) ? allowedRadiiPx : []);
   const lowerStack = stylingList.map((s) => s.toLowerCase());
   const hasTailwind = lowerStack.some((s) => s.includes('tailwind'));
@@ -463,6 +464,19 @@ function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = [], st
   const TW_MAGIC_RADIUS_RE = /\brounded(?:-[a-z]+)?-\[([0-9]+(?:\.[0-9]+)?)px\]/i;
   const TRANSITION_ALL_CSS_RE = /\btransition(?:-property)?\s*:\s*[^;]*\ball\b/i;
   const TW_TRANSITION_ALL_RE = /\btransition-all\b/;
+
+  let forbiddenPaletteRe = null;
+  if (hasTailwind && forbidPaletteUtilities) {
+    const families = forbidPaletteUtilities === true
+      ? TAILWIND_CHROMATIC_PALETTES
+      : (Array.isArray(forbidPaletteUtilities) ? forbidPaletteUtilities.map((f) => String(f).toLowerCase()) : []);
+    if (families.length > 0) {
+      const famPat = families.join('|');
+      forbiddenPaletteRe = new RegExp(
+        `(?:^|[\\s"'\`:!])((?:bg|text|border|ring|outline|fill|stroke|from|via|to|decoration|divide|caret|accent|placeholder|shadow)-(?:${famPat})-(?:50|100|200|300|400|500|600|700|800|900|950)(?:\\/\\d{1,3})?)(?=$|[\\s"'\`!,:;)\\]}])`
+      );
+    }
+  }
 
   for (const { abs, rel } of files) {
     const raw = fs.readFileSync(abs, 'utf8');
@@ -604,6 +618,19 @@ function scanSourceFiles(files, stylingList, violations, allowedRadiiPx = [], st
             });
           }
         }
+
+        // 5) Optional forbidden named Tailwind palette utility check (enforces semantic @theme tokens)
+        if (forbiddenPaletteRe && !isCustomPropDecl) {
+          const palMatch = forbiddenPaletteRe.exec(line);
+          if (palMatch) {
+            violations.push({
+              rule: 'forbidden-palette-utility',
+              file: rel,
+              line: lineNo,
+              message: `Named Tailwind palette utility "${palMatch[1]}" is forbidden at ${rel}:${lineNo}; map semantic tokens from tokens.css via "@theme inline" (e.g. bg-brand, text-brand, border-brand).`,
+            });
+          }
+        }
       }
 
       if (inMaskDecl && /[;}]/.test(line)) {
@@ -672,7 +699,7 @@ function main() {
     if (opts.base === null) {
       checkTailwindV4DarkVariant(cfg, files, tokensAbs, violations);
     }
-    scanSourceFiles(files, cfg.stack.styling, violations, cfg.allowed_radii_px, Boolean(cfg.dark_mode?.strict_pairing));
+    scanSourceFiles(files, cfg.stack.styling, violations, cfg.allowed_radii_px, Boolean(cfg.dark_mode?.strict_pairing), cfg.forbid_palette_utilities);
   }
 
   const codes = [];

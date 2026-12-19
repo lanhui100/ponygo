@@ -1,0 +1,46 @@
+/* ============================================================
+ * PonyGo Tailwind CSS v4 Semantic Theme Bridge Reference
+ *
+ * Bridges three-layer Design Tokens (`tokens.css`) into Tailwind v4
+ * semantic utilities so business components write `bg-brand`,
+ * `text-fg`, `bg-surface`, `border-subtle`, `text-danger` instead of
+ * hardcoded palette classes (`bg-orange-500`, `text-blue-600`).
+ *
+ * Pair with `forbid_palette_utilities: true` (or `[orange, blue]`) in
+ * `docs/ui-design.yaml` to enforce one-file re-theming via `tokens.css`.
+ * ============================================================ */
+
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+/* Required when dark_mode.strategy is "class" (or swap to [data-theme="dark"]) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Map semantic tokens from tokens.css into Tailwind v4 utilities.
+ * Using `@theme inline` keeps `var(--...)` dynamic so light/dark and
+ * brand re-theming switch automatically without rebuilding CSS. */
+@theme inline {
+  /* Brand / Accent */
+  --color-brand: var(--accent-primary);
+  --color-brand-hover: var(--accent-primary-hover);
+  --color-brand-fg: var(--text-on-accent);
+  --color-focus: var(--focus-ring);
+
+  /* Surfaces */
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+
+  /* Typography */
+  --color-fg: var(--text-primary);
+  --color-fg-muted: var(--text-secondary);
+
+  /* Borders */
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+
+  /* Semantic Status (kept separate from brand hue) */
+  --color-success: var(--status-success);
+  --color-warning: var(--status-warning);
+  --color-danger: var(--status-danger);
+}
