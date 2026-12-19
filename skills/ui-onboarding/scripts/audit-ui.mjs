@@ -9,6 +9,7 @@
  *   3 = evidence insufficient (unreachable URL, HTTP >= 400, zero valid pages, or missing Brownfield baseline)
  */
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -106,6 +107,105 @@ async function loadPlaywright(rootDir) {
   return null;
 }
 
+const STATIC_MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+};
+
+function startStaticServer(rootDir, serveCfg) {
+  return new Promise((resolve, reject) => {
+    const staticAbs = resolveInsideRoot(rootDir, serveCfg.static_dir);
+    if (!staticAbs || !fs.existsSync(staticAbs) || !fs.statSync(staticAbs).isDirectory()) {
+      reject(new Error(`serve.static_dir does not exist or is not a directory: ${serveCfg.static_dir}`));
+      return;
+    }
+    const host = (serveCfg.host || '127.0.0.1').trim();
+    const port = typeof serveCfg.port === 'number' ? serveCfg.port : 4173;
+    const spaFallback = serveCfg.spa_fallback !== false;
+
+    const server = http.createServer((req, res) => {
+      try {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+          res.end('Method Not Allowed');
+          return;
+        }
+        const rawUrl = (req.url || '/').split('?')[0];
+        const decoded = decodeURIComponent(rawUrl);
+        if (decoded.includes('\0') || decoded.includes('\\')) {
+          res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+          res.end('Bad Request');
+          return;
+        }
+        const rel = decoded.replace(/^\/+/, '') || 'index.html';
+        let filePath = resolveInsideRoot(staticAbs, rel);
+        if (!filePath || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+          if (spaFallback) {
+            filePath = resolveInsideRoot(staticAbs, 'index.html');
+          } else {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+            res.end('Not Found');
+            return;
+          }
+        }
+        if (!filePath || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+          res.end('Not Found');
+          return;
+        }
+        const ext = path.extname(filePath).toLowerCase();
+        const stat = fs.statSync(filePath);
+        res.writeHead(200, {
+          'Content-Type': STATIC_MIME_TYPES[ext] || 'application/octet-stream',
+          'Content-Length': stat.size,
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        const stream = fs.createReadStream(filePath);
+        stream.on('error', () => {
+          if (!res.headersSent) {
+            res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+            res.end('Internal Server Error');
+          } else {
+            res.destroy();
+          }
+        });
+        res.on('close', () => stream.destroy());
+        stream.pipe(res);
+      } catch {
+        if (!res.headersSent) {
+          res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+          res.end('Bad Request');
+        }
+      }
+    });
+
+    server.once('error', (err) => {
+      reject(new Error(`Failed to start built-in static server on ${host}:${port}: ${err.message}`));
+    });
+    server.listen(port, host, () => {
+      resolve(server);
+    });
+  });
+}
+
 async function launchChromium(playwright) {
   const { chromium } = playwright;
   const envExec = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
@@ -147,8 +247,22 @@ async function launchChromium(playwright) {
   }
 }
 
+function getServeOrigin(cfg) {
+  if (!cfg.serve || !cfg.serve.static_dir) return null;
+  const host = (cfg.serve.host || '127.0.0.1').trim();
+  const port = typeof cfg.serve.port === 'number' ? cfg.serve.port : 4173;
+  const formattedHost = host.includes(':') ? `[${host}]` : host;
+  return `http://${formattedHost}:${port}`;
+}
+
 function buildTargetUrls(cfg) {
-  const targets = [...cfg.targets];
+  const serveOrigin = getServeOrigin(cfg);
+  const targets = cfg.targets.map((raw) => {
+    if (serveOrigin && !/^https?:\/\//i.test(raw)) {
+      return serveOrigin + normalizeRoutePath(raw);
+    }
+    return raw;
+  });
   const refRoute = cfg.reference_page?.route?.trim();
   if (refRoute && !targets.some((t) => targetMatchesRoute(t, refRoute))) {
     const firstHttp = targets.find((t) => /^https?:\/\//i.test(t));
@@ -894,9 +1008,43 @@ async function main() {
   ];
 
   let sampledPages = 0;
+  let staticServer = null;
+
+  // Validate auth.storage_state if configured
+  let storageStatePath = undefined;
+  if (cfg.auth && cfg.auth.storage_state) {
+    const absState = resolveInsideRoot(opts.root, cfg.auth.storage_state);
+    if (!absState || !fs.existsSync(absState) || !fs.statSync(absState).isFile()) {
+      evidenceErrors.push(`auth.storage_state file not found: ${cfg.auth.storage_state}`);
+    } else {
+      storageStatePath = absState;
+    }
+  }
+
+  const allowedOrigins = Array.from(
+    new Set(
+      targetUrls
+        .map((u) => {
+          try {
+            return new URL(u).origin;
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean)
+    )
+  );
+
+  if (cfg.serve && cfg.serve.static_dir && toolErrors.length === 0 && evidenceErrors.length === 0) {
+    try {
+      staticServer = await startStaticServer(opts.root, cfg.serve);
+    } catch (err) {
+      toolErrors.push(err.message);
+    }
+  }
 
   try {
-    for (const targetUrl of targetUrls) {
+    for (const targetUrl of (toolErrors.length === 0 && evidenceErrors.length === 0 ? targetUrls : [])) {
       if (!/^https?:\/\//i.test(targetUrl)) {
         evidenceErrors.push(`Target "${targetUrl}" is not an HTTP(S) URL and cannot be navigated.`);
         continue;
@@ -904,11 +1052,59 @@ async function main() {
       const routeKey = normalizeRoutePath(targetUrl);
 
       for (const cell of matrix) {
-        const context = await browser.newContext({
+        const contextOpts = {
           viewport: { width: cell.viewport.width, height: cell.viewport.height },
           colorScheme: cell.theme,
-        });
+        };
+        if (storageStatePath) {
+          contextOpts.storageState = storageStatePath;
+        }
+        const context = await browser.newContext(contextOpts);
+        // Scope extra_http_headers strictly to target origins to prevent cross-origin credential leakage
+        if (cfg.auth && cfg.auth.extra_http_headers && Object.keys(cfg.auth.extra_http_headers).length > 0) {
+          const extraHeaders = { ...cfg.auth.extra_http_headers };
+          const originSet = new Set(allowedOrigins);
+          await context.route('**/*', (route) => {
+            try {
+              const reqOrigin = new URL(route.request().url()).origin;
+              if (originSet.has(reqOrigin)) {
+                return route.continue({
+                  headers: { ...route.request().headers(), ...extraHeaders },
+                });
+              }
+            } catch {
+              // ignore malformed URLs
+            }
+            return route.continue();
+          });
+        }
+        // Scope local_storage injection strictly to target origins
+        if (cfg.auth && cfg.auth.local_storage && Object.keys(cfg.auth.local_storage).length > 0) {
+          const entries = Object.entries(cfg.auth.local_storage);
+          await context.addInitScript(({ kvPairs, origins }) => {
+            try {
+              if (!origins.includes(window.location.origin)) return;
+              for (const [k, v] of kvPairs) {
+                window.localStorage.setItem(k, v);
+              }
+            } catch {
+              // ignore storage errors on opaque origins
+            }
+          }, { kvPairs: entries, origins: allowedOrigins });
+        }
         const page = await context.newPage();
+        if (cfg.auth && Array.isArray(cfg.auth.mock_routes) && cfg.auth.mock_routes.length > 0) {
+          for (const mr of cfg.auth.mock_routes) {
+            await page.route(mr.url_pattern, (route) => {
+              const bodyStr = typeof mr.body === 'string' ? mr.body : JSON.stringify(mr.body ?? {});
+              return route.fulfill({
+                status: typeof mr.status === 'number' ? mr.status : 200,
+                contentType: mr.content_type || 'application/json',
+                body: bodyStr,
+              });
+            });
+          }
+        }
         try {
           let resp;
           try {
@@ -990,6 +1186,14 @@ async function main() {
     }
   } finally {
     await browser.close();
+    if (staticServer) {
+      await new Promise((resolve) => {
+        staticServer.close(() => resolve());
+        if (typeof staticServer.closeAllConnections === 'function') {
+          staticServer.closeAllConnections();
+        }
+      });
+    }
   }
 
   if (sampledPages === 0 && evidenceErrors.length === 0) {
@@ -1096,6 +1300,11 @@ async function main() {
     console.error(
       `[ui2] PASS (mode=${cfg.mode}, sampled_pages=${sampledPages}, total_violations=${totalCount})`
     );
+    if (cfg.mode === 'brownfield' && totalCount === 0) {
+      console.error(
+        `[ui2] HINT: Brownfield baseline is at 0 violations. Ready to graduate: set "mode: greenfield" and declare "reference_page" in docs/ui-design.yaml, then remove ${baselineRel}.`
+      );
+    }
   }
 
   process.exit(exitCode);

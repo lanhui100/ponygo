@@ -8,33 +8,33 @@
  * ============================================================ */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* ---------- 1. Primitive Layer (4px/8px Grid & sRGB Baseline) ---------- */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
 
-  --radius-sm: 4px;
-  --radius-md: 12px;
-  --radius-lg: 24px;
-  --radius-pill: 9999px;
+  --ds-radius-sm: 4px;
+  --ds-radius-md: 12px;
+  --ds-radius-lg: 24px;
+  --ds-radius-pill: 9999px;
 
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --ds-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --ds-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 2rem;
+  --ds-text-xs: 0.75rem;
+  --ds-text-sm: 0.875rem;
+  --ds-text-base: 1rem;
+  --ds-text-lg: 1.25rem;
+  --ds-text-xl: 1.5rem;
+  --ds-text-2xl: 2rem;
 
-  --leading-tight: 1.2;
-  --leading-normal: 1.55;
+  --ds-leading-tight: 1.2;
+  --ds-leading-normal: 1.55;
 
   /* sRGB baseline primitives (guaranteed fallback) */
   --raw-neutral-0: #ffffff;
@@ -88,13 +88,13 @@
   /* ---------- 3. Component Layer ---------- */
   --hit-min: 44px;
   --hit-min-desktop: 24px;
-  --btn-radius: var(--radius-md);
+  --btn-radius: var(--ds-radius-md);
   --btn-bg: var(--accent-primary);
   --btn-bg-hover: var(--accent-primary-hover);
   --btn-fg: var(--text-on-accent);
-  --card-radius: var(--radius-lg);
-  --card-pad: var(--space-4);
-  --input-radius: var(--radius-sm);
+  --card-radius: var(--ds-radius-lg);
+  --card-pad: var(--ds-space-4);
+  --input-radius: var(--ds-radius-sm);
   --motion-duration-fast: 160ms;
   --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -229,7 +229,7 @@
   --r-outer: var(--card-radius);
   --pad: var(--card-pad);
   /* Default: 24px - 16px = 8px (strict concentric radius on 4px/8px grid; floor 4px when diff <= 0) */
-  --r-inner: max(var(--radius-sm), calc(var(--r-outer) - var(--pad)));
+  --r-inner: max(var(--ds-radius-sm), calc(var(--r-outer) - var(--pad)));
   border-radius: var(--r-outer);
   padding: var(--pad);
 }

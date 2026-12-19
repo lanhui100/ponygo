@@ -595,6 +595,197 @@ async function runSpecs() {
       assert.equal(rRadFail.status, 1, `Expected undeclared 3px to fail even with allowed_radii_px:[2], got ${rRadFail.status}`);
       assert.match(rRadFail.stderr, /magic-radius/);
     });
+
+    // =========================================================================
+    // Spec 9: Tailwind v4 guards, color-scheme, HTML comments, :style, strict_pairing, built-in serve, auth & graduation hint
+    // =========================================================================
+    await testCase('Spec 9: Tailwind v4 guards, color-scheme, serve/auth hooks & graduation hints', async () => {
+      // 9a: Tailwind v4 token collision + color-scheme mismatch + missing @custom-variant dark
+      const dTw = makeTempProject('s9tw');
+      tempDirs.push(dTw);
+      writeFile(
+        dTw,
+        'src/styles/tokens.css',
+        ':root { color-scheme: light dark; --radius-md: 8px; --hit-min: 44px; }\n.dark, [data-theme="dark"] { color-scheme: dark; }\n'
+      );
+      writeFile(dTw, 'src/style.css', '@import "tailwindcss";\n@import "./styles/tokens.css";\n');
+      writeFile(dTw, 'src/pages/showcase.html', showcaseHtml);
+      writeFile(
+        dTw,
+        'docs/ui-design.yaml',
+        makeConfig({ mode: 'greenfield', darkStrategy: 'class', targets: [`${baseUrl}/__ui-kit`] })
+      );
+      const rTwBad = await runNode(CHECK_DECL, ['--root', dTw, '--today', '2026-12-18'], dTw);
+      assert.equal(rTwBad.status, 1, `Expected Tailwind v4 guards to FAIL (exit 1), got ${rTwBad.status}`);
+      assert.match(rTwBad.stderr, /color-scheme-mismatch/);
+      assert.match(rTwBad.stderr, /tailwind-token-collision/);
+      assert.match(rTwBad.stderr, /tailwind-dark-variant-missing/);
+
+      // Fix all three => PASS (exit 0)
+      writeFile(
+        dTw,
+        'src/styles/tokens.css',
+        ':root { color-scheme: light; --ds-radius-md: 8px; --hit-min: 44px; }\n.dark, [data-theme="dark"] { color-scheme: dark; }\n'
+      );
+      writeFile(
+        dTw,
+        'src/style.css',
+        '@import "tailwindcss";\n@import "./styles/tokens.css";\n@custom-variant dark (&:where(.dark, .dark *));\n'
+      );
+      // Also verify HTML comment stripping does not false-positive
+      writeFile(dTw, 'src/App.vue', '<template><!-- <div class="transition-all" style="color:#ff0000"></div> --><div class="p-4">ok</div></template>\n');
+      const rTwOk = await runNode(CHECK_DECL, ['--root', dTw, '--today', '2026-12-18'], dTw);
+      assert.equal(rTwOk.status, 0, `Expected fixed Tailwind v4 project to PASS, got ${rTwOk.status}:\n${rTwOk.stderr}`);
+
+      // 9b: Vue :style object hardcoded color + optional dark_mode.strict_pairing
+      writeFile(dTw, 'src/Bad.vue', '<template><div :style="{ color: \'#ff0000\' }" class="bg-white text-slate-900">x</div></template>\n');
+      writeFile(
+        dTw,
+        'docs/ui-design.yaml',
+        makeConfig({ mode: 'greenfield', targets: [`${baseUrl}/__ui-kit`] }).replace(
+          'strategy: data-theme',
+          'strategy: data-theme\n  strict_pairing: true'
+        )
+      );
+      const rStrict = await runNode(CHECK_DECL, ['--root', dTw, '--today', '2026-12-18'], dTw);
+      assert.equal(rStrict.status, 1);
+      assert.match(rStrict.stderr, /hardcoded-color/);
+      assert.match(rStrict.stderr, /unpaired-light-utility/);
+
+      // 9c: Built-in serve.static_dir + auth.local_storage + auth.mock_routes + brownfield graduation hint
+      const dServe = makeTempProject('s9serve');
+      tempDirs.push(dServe);
+      writeFile(dServe, 'src/styles/tokens.css', tokensCss);
+      const protectedHtml = `<!doctype html><html><head><link rel="stylesheet" href="/tokens.css"></head>
+<body style="margin:0;background:var(--surface-canvas);color:var(--text-primary);padding:16px">
+<main id="root"></main>
+<script>
+(async () => {
+  const tok = localStorage.getItem('test_auth_token');
+  const r = await fetch('/api/me').then(x => x.json()).catch(() => ({}));
+  const root = document.getElementById('root');
+  if (tok === 'valid-tok' && r.user === 'alice') {
+    root.innerHTML = '<button style="min-width:44px;min-height:44px;background:var(--accent-primary);color:var(--text-on-accent);border:none;border-radius:8px;padding:8px 16px">Welcome Alice</button>';
+  } else {
+    root.innerHTML = '<a href="#" style="width:10px;height:10px;display:inline-block;color:#ffffff;background:#ffffff">FAIL</a>';
+  }
+})();
+</script></body></html>`;
+      writeFile(dServe, 'dist/tokens.css', tokensCss);
+      writeFile(dServe, 'dist/index.html', protectedHtml);
+
+      // Pick a free ephemeral port cleanly
+      const srvPort = await new Promise((resolve, reject) => {
+        const s = http.createServer();
+        s.listen(0, '127.0.0.1', () => {
+          const { port } = s.address();
+          s.close(() => resolve(port));
+        });
+        s.on('error', reject);
+      });
+
+      const serveCfg = [
+        'schema_version: 2',
+        'mode: brownfield',
+        'stack:',
+        '  styling:',
+        '    - vanilla-css',
+        'dark_mode:',
+        '  strategy: data-theme',
+        'tokens_file: src/styles/tokens.css',
+        'targets:',
+        `  - http://127.0.0.1:${srvPort}/dashboard`,
+        'viewports:',
+        '  desktop: { width: 1280, height: 800 }',
+        '  mobile: { width: 390, height: 844 }',
+        'hit_target:',
+        '  mobile_min_px: 44',
+        '  desktop_min_px: 24',
+        'serve:',
+        '  static_dir: dist',
+        '  host: 127.0.0.1',
+        `  port: ${srvPort}`,
+        '  spa_fallback: true',
+        'auth:',
+        '  local_storage:',
+        '    test_auth_token: "valid-tok"',
+        '  mock_routes:',
+        '    - url_pattern: "**/api/me"',
+        '      status: 200',
+        '      content_type: "application/json"',
+        '      body: \'{"user":"alice"}\'',
+        'exemptions: []',
+        '',
+      ].join('\n');
+      writeFile(dServe, 'docs/ui-design.yaml', serveCfg);
+
+      // ui1 full scan in brownfield with 0 violations => PASS + graduation hint
+      const rServeUi1 = await runNode(CHECK_DECL, ['--root', dServe, '--today', '2026-12-18'], dServe);
+      assert.equal(rServeUi1.status, 0, `Expected ui1 pass, got ${rServeUi1.status}:\n${rServeUi1.stderr}`);
+      assert.match(rServeUi1.stderr, /HINT:.*greenfield/);
+
+      // ui2 with built-in serve + auth + mock_routes => PASS + baseline updated to 0 + graduation hint
+      const rServeUi2 = await runNode(AUDIT_UI, ['--root', dServe, '--update-baseline', '--today', '2026-12-18'], dServe);
+      assert.equal(rServeUi2.status, 0, `Expected ui2 built-in serve+auth pass, got ${rServeUi2.status}:\n${rServeUi2.stderr}`);
+      assert.match(rServeUi2.stderr, /total_violations=0/);
+      assert.match(rServeUi2.stderr, /HINT:.*greenfield/);
+
+      // 9d: Security — non-loopback serve.host must be rejected (exit 2)
+      writeFile(dServe, 'docs/ui-design.yaml', serveCfg.replace('host: 127.0.0.1', 'host: 0.0.0.0'));
+      const rHostBad = await runNode(CHECK_DECL, ['--root', dServe, '--today', '2026-12-18'], dServe);
+      assert.equal(rHostBad.status, 2, `Expected non-loopback serve.host to exit 2, got ${rHostBad.status}`);
+
+      // 9e: Nested @layer theme { @media (...) { :root { --radius-md: 10px; } } } must NOT false-positive
+      const dNested = makeTempProject('s9nested');
+      tempDirs.push(dNested);
+      writeFile(
+        dNested,
+        'src/styles/tokens.css',
+        '@layer theme {\n  @media (min-width: 640px) {\n    :root { --radius-md: 10px; }\n  }\n}\n:root { color-scheme: light; --hit-min: 44px; }\n.dark, [data-theme="dark"] { color-scheme: dark; }\n'
+      );
+      writeFile(dNested, 'src/pages/showcase.html', showcaseHtml);
+      writeFile(dNested, 'docs/ui-design.yaml', makeConfig({ mode: 'greenfield', targets: [`${baseUrl}/__ui-kit`] }));
+      const rNested = await runNode(CHECK_DECL, ['--root', dNested, '--today', '2026-12-18'], dNested);
+      assert.equal(rNested.status, 0, `Expected nested @layer theme @media to PASS, got ${rNested.status}:\n${rNested.stderr}`);
+
+      // 9f: Multi-selector :root, :host { color-scheme: light dark; } MUST fail color-scheme-mismatch
+      writeFile(
+        dNested,
+        'src/styles/tokens.css',
+        ':root, :host { color-scheme: light dark; --hit-min: 44px; }\n.dark, [data-theme="dark"] { color-scheme: dark; }\n'
+      );
+      const rMultiRoot = await runNode(CHECK_DECL, ['--root', dNested, '--today', '2026-12-18'], dNested);
+      assert.equal(rMultiRoot.status, 1, `Expected :root, :host color-scheme: light dark to FAIL, got ${rMultiRoot.status}`);
+      assert.match(rMultiRoot.stderr, /color-scheme-mismatch/);
+
+      // 9g: strict_pairing catches partially paired line (bg-white + dark:border-slate-700 lacks dark:bg-*)
+      writeFile(
+        dNested,
+        'src/styles/tokens.css',
+        ':root { color-scheme: light; --hit-min: 44px; }\n.dark, [data-theme="dark"] { color-scheme: dark; }\n'
+      );
+      writeFile(dNested, 'src/Partial.vue', '<template><div class="bg-white text-slate-900 dark:border-slate-700">x</div></template>\n');
+      writeFile(
+        dNested,
+        'docs/ui-design.yaml',
+        makeConfig({ mode: 'greenfield', targets: [`${baseUrl}/__ui-kit`] }).replace('strategy: data-theme', 'strategy: data-theme\n  strict_pairing: true')
+      );
+      const rPartial = await runNode(CHECK_DECL, ['--root', dNested, '--today', '2026-12-18'], dNested);
+      assert.equal(rPartial.status, 1, `Expected partially paired line to FAIL, got ${rPartial.status}`);
+      assert.match(rPartial.stderr, /unpaired-light-utility/);
+
+      // 9h: Relative target '/dashboard' resolved via serve.static_dir + missing auth.storage_state fails fast (exit 3)
+      const relCfg = serveCfg.replace(`http://127.0.0.1:${srvPort}/dashboard`, '/dashboard');
+      writeFile(dServe, 'docs/ui-design.yaml', relCfg);
+      const rRelOk = await runNode(AUDIT_UI, ['--root', dServe, '--today', '2026-12-18'], dServe);
+      assert.equal(rRelOk.status, 0, `Expected relative target with serve.static_dir to PASS, got ${rRelOk.status}:\n${rRelOk.stderr}`);
+
+      const missingStateCfg = relCfg.replace('auth:\n', 'auth:\n  storage_state: nonexistent-auth.json\n');
+      writeFile(dServe, 'docs/ui-design.yaml', missingStateCfg);
+      const rMissingState = await runNode(AUDIT_UI, ['--root', dServe, '--today', '2026-12-18'], dServe);
+      assert.equal(rMissingState.status, 3, `Expected missing storage_state to exit 3, got ${rMissingState.status}`);
+      assert.match(rMissingState.stderr, /auth\.storage_state file not found/);
+    });
   } finally {
     server.close();
     for (const d of tempDirs) {
